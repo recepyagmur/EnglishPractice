@@ -51,35 +51,89 @@ def say(msg: str) -> None:
 
 # --------------------------------------------------------------- lock file
 
-def acquire_lock(app_port: int) -> bool:
-    """Warn when the folder (e.g. on OneDrive) is already open on another computer."""
-    me = machine.machine_name()
-    if LOCK_PATH.exists():
-        try:
-            lock = json.loads(LOCK_PATH.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            lock = {}
-        other = lock.get("machine")
-        if other == me and pid_alive(int(lock.get("pid", 0))):
-            url = f"http://localhost:{lock.get('port')}"
-            if http_ok(f"{url}/api/health"):
-                say(f"Uygulama zaten açık: {url}")
-                open_app_window(url)
-                return False
-        elif other and other != me:
-            say(f"\n⚠ Uygulama şu anda '{other}' bilgisayarında açık görünüyor "
-                f"(başlangıç: {lock.get('started_at', '?')}).")
-            say("  Klasör senkronize ediliyorsa (OneDrive vb.) iki bilgisayarda aynı anda açmak verileri bozabilir.")
-            if input("  Yine de devam edilsin mi? [e/H] ").strip().lower() not in ("e", "evet"):
-                return False
+LOCK_WAIT = 90        # seconds to wait for another launcher of this computer that is still starting
+LOCK_STARTING = 180  # a lock this young whose app does not answer yet belongs to a launcher still starting
 
-    LOCK_PATH.write_text(json.dumps({
-        "machine": me,
-        "pid": os.getpid(),
-        "port": app_port,
-        "started_at": datetime.now().isoformat(timespec="seconds"),
-    }), encoding="utf-8")
-    return True
+
+def _read_lock() -> dict | None:
+    """The lock's content; None when there is no lock. A lock being written this very moment (another launcher
+    started at the same time) is read again after a moment."""
+    for _ in range(10):
+        try:
+            text = LOCK_PATH.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            return None
+        except OSError:
+            text = ""
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError:
+            time.sleep(0.2)
+    return {}
+
+
+def _lock_age(lock: dict) -> float:
+    try:
+        return (datetime.now() - datetime.fromisoformat(lock["started_at"])).total_seconds()
+    except (KeyError, TypeError, ValueError):
+        return float("inf")
+
+
+def acquire_lock(app_port: int, show_window: bool = True) -> bool:
+    """One app per folder. The lock file is created atomically (only one launcher can create it), so two launchers
+    started at the same moment (a double click) cannot both start the app: the second waits until the first one's
+    app answers and only opens its window. A lock of a launcher that is gone is taken over. Also warns when the
+    folder (e.g. on OneDrive) is open on another computer."""
+    me = machine.machine_name()
+    for _ in range(3):
+        try:
+            fd = os.open(LOCK_PATH, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            lock = _read_lock()
+            if lock is None:
+                continue  # removed in the meantime: try again
+            other, pid = lock.get("machine"), int(lock.get("pid") or 0)
+            if other == me and pid_alive(pid):
+                url = f"http://localhost:{lock.get('port')}"
+                if http_ok(f"{url}/api/health"):
+                    say(f"Uygulama zaten açık: {url}")
+                    if show_window:
+                        open_app_window(url)
+                    return False
+                if _lock_age(lock) < LOCK_STARTING:  # started a moment ago (e.g. a second click): wait for it
+                    say("Uygulama zaten açılıyor; hazır olunca penceresi açılacak…")
+                    deadline = time.monotonic() + LOCK_WAIT
+                    while time.monotonic() < deadline and pid_alive(pid):
+                        if http_ok(f"{url}/api/health"):
+                            say(f"Uygulama açıldı: {url}")
+                            if show_window:
+                                open_app_window(url)
+                            return False
+                        time.sleep(1)
+                    if pid_alive(pid):
+                        say("Uygulama başka bir pencerede açılıyor; o pencereye bak.")
+                        return False
+                # The process with that number is not our app (an old lock): take over.
+            elif other and other != me:
+                say(f"\n⚠ Uygulama şu anda '{other}' bilgisayarında açık görünüyor "
+                    f"(başlangıç: {lock.get('started_at', '?')}).")
+                say("  Klasör senkronize ediliyorsa (OneDrive vb.) iki bilgisayarda aynı anda açmak verileri bozabilir.")
+                if input("  Yine de devam edilsin mi? [e/H] ").strip().lower() not in ("e", "evet"):
+                    return False
+            # A lock of a launcher that is gone (or accepted above): take it over — unless another launcher has
+            # just done so (the lock changed since it was read).
+            if _read_lock() == lock:
+                try:
+                    LOCK_PATH.unlink()
+                except FileNotFoundError:
+                    pass
+            continue
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump({"machine": me, "pid": os.getpid(), "port": app_port,
+                       "started_at": datetime.now().isoformat(timespec="seconds")}, f)
+        return True
+    say("Kilit dosyası alınamadı (data/.lock); biraz sonra yeniden dene.")
+    return False
 
 
 def release_lock() -> None:
@@ -205,7 +259,7 @@ def main() -> int:
         return 1
 
     app_port = pick_port(((args.after_update,) if args.after_update else ()) + APP_PORTS)
-    if not acquire_lock(app_port):
+    if not acquire_lock(app_port, show_window=not args.no_browser):
         return 0
     if not sync_on_open():
         release_lock()
