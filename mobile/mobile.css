@@ -40,3 +40,10 @@ html.phone .phone-hide { display: none !important; }
 }
 #phone-loading img { width: 72px; height: 72px; margin-bottom: 8px; }
 #phone-loading p { margin: 0; max-width: 320px; }
+
+/* Drive sync (mobile/drive.js): "tap to sync" and sync messages under the top of the page. */
+.phone-sync-bar {
+  display: block; width: 100%; border: 0; border-radius: 0; padding: 8px 12px; text-align: left;
+  font-size: .85rem; background: color-mix(in srgb, var(--accent, #4a7) 16%, var(--bg, #111)); color: var(--text, #eee);
+}
+.phone-sync-bar[hidden] { display: none; }

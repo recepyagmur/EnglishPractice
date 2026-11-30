@@ -17,13 +17,29 @@ kur" kontrolleri ve seviye sınavları bilgisayarın yapay zekâsını ister; te
   iner; sonra internet gerekmez. Yeni sürüm yayınlanınca bir sonraki açılışta kendiliğinden alınır.
 - **Ses:** "Dinle" alıştırmalarını telefonun kendi İngilizce sesi okur (Android: Google konuşma servisi).
 
+## Eşitleme (Google Drive)
+
+Telefonun diskinde Drive klasörü yok ve Google izni (`drive.file`) yalnız uygulamanın **kendi oluşturduğu**
+dosyaları kapsar. Bu yüzden telefon Drive'da kendi klasörünü (`EnglishPractice-Sync`) açar ve bilgisayarların üç
+eşitleme dosyasını (`app.db`, `sync.json`, `lock.json`) orada **kendisi** oluşturur. Bilgisayar bu klasörü kendi
+klasörünün yanında görünce ona geçer (`sync.py`: `move_to_phone_folder`) ve o dosyaları hep **yerinde** yeniden
+yazar: dosya kimlikleri değişmez, telefon onları görmeye devam eder.
+
+Bir tur (`drive.js` → `ep_mobile.sync_round`): `sync.json`'ı (gerekirse `app.db`'yi) indir, bellekteki `/cloud`
+klasörüne koy, bilgisayarların eşitleme kodunu (`sync.sync_now`) onun üzerinde çalıştır, değişen dosyaları yükle
+(önce `app.db`, sonra `sync.json`). Veri değiştiyse sayfa yenilenir. İlk buluşmada bilgisayarın verisi esas alınır
+(iki taraf: `move_to_phone_folder` ve `_meet_computer`). Google oturumu `localStorage`'da bir saat tutulur; dolunca
+bir dokunuş ister (Google penceresi kullanıcı dokunmadan açılamaz). Deneme: `dev/tests/mobile_sync_test.py`
+(sahte Drive, görünmez Edge, iki bilgisayar).
+
 ## Dosyalar
 
 | Dosya | Ne |
 |---|---|
 | `boot.js` | Pyodide'i açar, uygulamayı (`app-bundle.zip`) ve sözlüğü yükler, veriyi IndexedDB'ye bağlar; `fetch`'i sarar: `/api/` → Python |
 | `py/ep_mobile.py` | Python tarafı: yapay zekâ modülleri yerine vekiller, FastAPI'yi iş parçacığısız çalıştırma, `core_routes` + telefonun `/api/health`'i, istek işleyici |
-| `phone.js` | Sayfanın betiklerinden sonra: menü (6 bölüm, kısa adlar), telefonda olmayan ayarlar gizli **ve devre dışı** (kaydedilmez), sesli okuma telefonun sesiyle |
+| `drive.js` | Google oturumu (Identity Services), Drive klasörü ve dosyaları, eşitleme turu ve ne zaman yapılacağı |
+| `phone.js` | Sayfanın betiklerinden sonra: menü (6 bölüm, kısa adlar), telefonda olmayan ayarlar gizli **ve devre dışı** (kaydedilmez), sesli okuma telefonun sesiyle, eşitleme bölümü ve "dokun" çubuğu |
 | `mobile.css` | Altta sekme çubuğu, parmağa göre büyük düğmeler; yalnız `html.phone` iken |
 | `sw.js` | Servis çalışanı (sürüm ve dosya listesini derleme betiği doldurur) |
 | `manifest.webmanifest` | "Ana ekrana ekle" için ad ve simgeler |
@@ -37,6 +53,8 @@ Paylaşılan sayfalarda telefona özgü küçük koşullar `window.EP_MOBILE` il
 runtime\python\python.exe dev\tools\build_mobile.py         # → build/mobile (Pyodide indirmesi build/.cache'te)
 runtime\python\python.exe dev\tools\serve_mobile.py 8190    # http://127.0.0.1:8190/
 runtime\python\python.exe dev\tests\mobile_offline_test.py  # görünmez Edge: ilk açılış + internetsiz açılış
+runtime\python\python.exe dev\tests\mobile_sync_test.py     # sahte Drive + iki bilgisayar: eşitleme (kendi sunucusunu açar)
+runtime\python\python.exe dev\tools\publish_mobile.py       # derle ve GitHub Pages'e (gh-pages dalı) gönder
 ```
 
 Yerel denemede Windows'un `python -m http.server`'ı `.mjs`'i yanlış türle gönderir: `serve_mobile.py` kullan.

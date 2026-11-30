@@ -40,6 +40,11 @@ PUSH_EVERY = 120      # seconds between sends while the app is open
 CHECK_EVERY = 20      # seconds between looks for a newer version from the other computer
 LOCK_FRESH = 600      # a lock refreshed within this many seconds means "open there now"
 FOLDER_NAME = "EnglishPractice"
+# The phone app's folder (mobile/drive.js). The phone may only see the files it created itself (Google's
+# drive.file permission), so it makes this folder with app.db, sync.json and lock.json, and the computers move into
+# it (move_to_phone_folder) and only ever rewrite those files in place: they stay the phone's files.
+PHONE_FOLDER = "EnglishPractice-Sync"
+IS_PHONE = False      # set by the phone app (mobile/py/ep_mobile.py)
 LINEAGE_KEEP = 200    # versions remembered per lineage (one is sent every few minutes at most)
 # When the learner last did something, per table: work, not visits (lesson_progress.*_opened_at and ui_state
 # change when a page is merely opened: old data where a lesson was opened again would look "newer").
@@ -117,9 +122,17 @@ def enabled() -> bool:
 
 
 def suggest_folder() -> str | None:
-    """Google Drive's folder on this computer, if it is installed (G:\\My Drive\\EnglishPractice …).
+    """Google Drive's folder on this computer, if it is installed (G:\\My Drive\\EnglishPractice …); the phone's
+    folder (PHONE_FOLDER) when the phone app has made it there.
     Linux has no Google Drive program: a folder kept in sync by another tool (rclone, Insync, google-drive-ocamlfuse)
     under a usual name is suggested; otherwise the learner types the folder."""
+    found = _drive_folder()
+    if found and (Path(found).parent / PHONE_FOLDER / CLOUD_META).is_file():
+        return str(Path(found).parent / PHONE_FOLDER)
+    return found
+
+
+def _drive_folder() -> str | None:
     if sys.platform == "darwin":
         # Google Drive for desktop on macOS: ~/Library/CloudStorage/GoogleDrive-<account>/My Drive (older
         # versions: /Volumes/GoogleDrive/My Drive).
@@ -279,9 +292,12 @@ def push(force: bool = False) -> bool:
             gen = uuid.uuid4().hex
             lineage = (_lineage() + [gen])[-LINEAGE_KEEP:]
             when = activity(snap)
-            _write_cloud(d / CLOUD_META, {"gen": gen, "saved_at": _now(), "machine": machine.machine_name(),
-                                    "sha256": sha, "schema": _schema(snap), "lineage": lineage,
-                                    "activity": when.isoformat(timespec="seconds") if when else None})
+            new_meta = {"gen": gen, "saved_at": _now(), "machine": machine.machine_name(), "sha256": sha,
+                        "schema": _schema(snap), "lineage": lineage,
+                        "activity": when.isoformat(timespec="seconds") if when else None}
+            if IS_PHONE and (not meta.get("gen") or meta.get("phone_only")):
+                new_meta["phone_only"] = True  # no computer has joined yet (move_to_phone_folder)
+            _write_cloud(d / CLOUD_META, new_meta)
             _save_local(base=gen, base_hash=sha, lineage=lineage, last_sync=_now(), base_activity=_stamp(when))
             log.info("Eşitleme: veriler buluta gönderildi")
             return True
@@ -353,6 +369,9 @@ def sync_on_open() -> list[str]:
     if not enabled():
         return msgs
     with _lock:
+        moved = move_to_phone_folder()
+        if moved:
+            return moved
         meta = cloud_meta()
         if not meta:
             push(force=True)
@@ -399,6 +418,55 @@ def sync_on_open() -> list[str]:
                 msg = (f"⚠ Eşitleme: buluttaki veri ({who}, son çalışma {_day(theirs)}) bu bilgisayardakinden "
                        f"(son çalışma {_day(mine)}) eski, alınmadı. Bu bilgisayardaki veri gönderildi; "
                        f"buluttaki hali yedekte: {kept.name}")
+        _save_local(notice=msg, notice_at=_now())
+        return [msg]
+
+
+def _phone_folder() -> Path | None:
+    """The phone's folder next to this computer's, once Google Drive has brought it here complete."""
+    d = folder()
+    if IS_PHONE or not d or d.name == PHONE_FOLDER:
+        return None
+    p = d.parent / PHONE_FOLDER
+    try:
+        if all((p / n).is_file() for n in (CLOUD_DB, CLOUD_META, CLOUD_LOCK)) and _cloud_consistent(p):
+            return p
+    except OSError:
+        pass
+    return None
+
+
+def move_to_phone_folder() -> list[str]:
+    """The phone app has joined (its folder appeared next to this computer's): move into it.
+    The first computer to meet the phone's data keeps its own work (months of it, maybe, against a lesson or two
+    done on the phone before connecting); the phone's data is kept here as a backup and the phone takes this
+    computer's (ep_mobile.sync_round). A computer that comes later finds a computer's data there: the usual rules."""
+    p = _phone_folder()
+    if not p:
+        return []
+    with _lock:
+        old = folder()
+        try:
+            push()  # the latest work into the old folder too, for a computer still on it
+        except Exception:
+            log.exception("Eşitleme: eski klasöre gönderilemedi")
+        lock = _read(old / CLOUD_LOCK)
+        if lock and lock.get("machine") == machine.machine_name():
+            _write_cloud(old / CLOUD_LOCK, {**lock, "closed": True, "at": _now()})
+        meta = _read(p / CLOUD_META) or {}
+        _save_local(dir=str(p))
+        log.info("Eşitleme: telefonun klasörüne geçildi (%s)", p)
+        if not meta.get("phone_only"):
+            return ["Eşitleme: telefonun eşitleme klasörüne geçildi.", *sync_on_open()]
+        who = meta.get("machine") or "telefon"
+        if local_activity() is None:  # nothing done on this computer yet: take the phone's
+            pull()
+            msg = f"Eşitleme: telefon bağlandı; {who} verileri alındı ✓"
+        else:
+            kept = _keep_conflict(p / CLOUD_DB, who)
+            push(force=True)
+            msg = (f"Eşitleme: telefon bağlandı ({who}). Bu bilgisayardaki ilerlemen telefona gönderildi; "
+                   f"telefonda bağlanmadan önce yapılanlar yedekte: {kept.name}")
         _save_local(notice=msg, notice_at=_now())
         return [msg]
 
@@ -481,6 +549,8 @@ def start_background() -> None:
             if not enabled():
                 continue
             try:
+                for msg in move_to_phone_folder():
+                    log.info(msg)
                 meta = cloud_meta()
                 if meta and meta.get("gen") != local().get("base"):
                     for msg in sync_on_open():

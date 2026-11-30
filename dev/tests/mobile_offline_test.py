@@ -12,6 +12,8 @@ import urllib.request
 
 import websockets
 
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # emoji in titles on a Windows (cp1254) console
+
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8190/index.html"
 PORT = 9333

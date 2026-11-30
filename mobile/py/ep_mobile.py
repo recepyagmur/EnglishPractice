@@ -93,7 +93,115 @@ def setup(data_dir: str, dictionary_path: str, machine_name: str) -> dict:
         return []  # level exams have speaking and writing parts: on the computer
 
     app.include_router(core_routes.router)
+
+    from backend import backup, sync
+
+    sync.IS_PHONE = True
+    backup.KEEP_DAYS, backup.KEEP_CONFLICT_DAYS = 3, 30  # the phone's storage is small
     return {"python": sys.version.split()[0], "dictionary": dictionary.available()}
+
+
+# ------------------------------------------------------------------ sync (mobile/drive.js)
+# The phone has no Google Drive folder on its disk: mobile/drive.js copies the three files of its Drive folder
+# into CLOUD (in memory), sync_round() runs the computers' sync (backend/sync.py) on that copy, and drive.js
+# uploads the files it changed.
+
+CLOUD = "/cloud"
+
+
+def sync_begin() -> None:
+    """Before a round: an empty CLOUD for this round's downloads, and the sync turned on with it."""
+    import shutil
+    from pathlib import Path
+
+    from backend import sync
+
+    shutil.rmtree(CLOUD, ignore_errors=True)
+    Path(CLOUD).mkdir(parents=True)
+    if sync.local().get("dir") != CLOUD:
+        sync._save_local(dir=CLOUD)
+
+
+def sync_needs_db() -> bool:
+    """Does this round need the cloud's app.db (its sync.json is in CLOUD)? Only when it holds a version this
+    phone has not seen."""
+    from backend import sync
+
+    meta = sync.cloud_meta() or {}
+    return bool(meta.get("gen")) and meta.get("gen") != sync.local().get("base")
+
+
+def _files() -> dict:
+    import hashlib
+    from pathlib import Path
+
+    out = {}
+    for name in ("app.db", "sync.json"):
+        p = Path(CLOUD) / name
+        out[name] = hashlib.sha256(p.read_bytes()).hexdigest() if p.exists() else None
+    return out
+
+
+def _meet_computer() -> list[str]:
+    """The first time a computer's data is in the folder: it is taken, whatever was done on the phone before
+    connecting (kept as a backup here). The computer kept its own data when it met the phone's (sync.py,
+    move_to_phone_folder): without this, newer-wins could send a lesson done on the phone today over months of
+    work on the computer."""
+    from backend import machine, sync
+
+    meta = sync.cloud_meta() or {}
+    if sync.local().get("met_computer") or not meta.get("gen") or meta.get("phone_only"):
+        return []
+    msgs = []
+    sync._ready_cloud()
+    if sync.local_activity() is not None and sync.local_changed():
+        snap, _ = sync._snapshot()
+        kept = sync._keep_conflict(snap, machine.machine_name())
+        snap.unlink(missing_ok=True)
+        msgs.append(f"Telefonda bağlanmadan önce yapılanlar yedekte: {kept.name}")
+    sync.pull()
+    sync._save_local(met_computer=True)
+    return [f"☁️ {meta.get('machine')} bilgisayarındaki ilerlemen alındı ✓", *msgs]
+
+
+def sync_round() -> dict:
+    """One round on the files in CLOUD: take the computer's newer work, send this phone's. Returns the messages,
+    the files to upload (in this order) and whether the data here was replaced (the page reloads)."""
+    from backend import backup, sync
+
+    before, replaced = _files(), sync.replaced_at
+    try:
+        msgs = _meet_computer()
+        msgs += sync.sync_now()
+        error = None
+    except sync.SyncError as e:  # e.g. the computer's two files did not both reach Drive yet: next round
+        msgs, error = [], str(e).replace("Google Drive dosyayı henüz tam indirmedi", "Bilgisayarın gönderdiği "
+                                         "dosyalar Drive'a henüz tam ulaşmadı")
+    try:
+        backup.prune()
+    except OSError:
+        pass
+    after = _files()
+    local = sync.local()
+    return {
+        "messages": msgs, "error": error, "replaced": sync.replaced_at != replaced,
+        "upload": [name for name in ("app.db", "sync.json") if after[name] and after[name] != before[name]],
+        "last_sync": local.get("last_sync"), "notice": local.get("notice"),
+        "cloud": {k: (sync.cloud_meta() or {}).get(k) for k in ("machine", "saved_at", "activity")},
+    }
+
+
+def sync_dismiss() -> None:
+    from backend import sync
+
+    sync._save_local(notice=None)
+
+
+def sync_forget() -> None:
+    """Disconnected on this phone: the next connection starts afresh (as a new phone)."""
+    from backend import sync
+
+    sync._save_local(dir=None, base=None, base_hash=None, lineage=[], met_computer=False, notice=None)
 
 
 async def handle(method: str, url: str, body: str | None) -> list:

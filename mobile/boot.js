@@ -66,12 +66,18 @@ const Phone = (() => {
     const ep = pyodide.pyimport("ep_mobile");
     const info = ep.setup("/data", "/dict/dictionary.db", name).toJs({ dict_converter: Object.fromEntries });
     await save(true);
-    Phone.ready = true;
-    document.getElementById("phone-loading")?.remove();
     console.info("English Practice (telefon) hazır", info);
     return ep;
   })();
-  started.catch((err) => {
+  started.then(async () => {
+    // Connected to Google Drive: the other device's latest work first (mobile/drive.js), at most ~20 s.
+    if (typeof PhoneSync !== "undefined" && PhoneSync.connected()) {  // a top-level const: not on window
+      status("Drive ile eşitleniyor…");
+      await Promise.race([PhoneSync.onOpen().catch(() => {}), new Promise((r) => setTimeout(r, 20000))]);
+    }
+    Phone.ready = true;
+    document.getElementById("phone-loading")?.remove();
+  }, (err) => {
     console.error(err);
     status(`⚠️ Açılamadı: ${err.message || err}. İnternete bağlıyken sayfayı yenile.`);
   });
@@ -88,6 +94,7 @@ const Phone = (() => {
     const body = typeof init.body === "string" ? init.body : null;
     const [statusCode, text, type] = (await ep.handle(method, path + url.search, body)).toJs();
     if (method !== "GET" || /^\/api\/(lessons|reviews)/.test(path)) save();  // opening a lesson writes too
+    if (method !== "GET" && statusCode < 400) window.dispatchEvent(new Event("ep-data-changed"));  // → drive.js
     return new Response(text, { status: statusCode, headers: { "Content-Type": type } });
   };
 
@@ -95,5 +102,5 @@ const Phone = (() => {
     window.addEventListener("load", () => navigator.serviceWorker.register(`${base}sw.js`).catch(() => {}));
   }
 
-  return { ready: false, started, save };
+  return { ready: false, started, save, base, get FS() { return pyodide.FS; }, get name() { return localStorage.getItem("ep.phoneName"); } };
 })();

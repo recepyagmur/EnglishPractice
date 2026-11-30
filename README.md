@@ -60,7 +60,7 @@ Linux'ta da aynı uygulama çalışır; yine her şey bu klasöre iner, sisteme 
   Elle: uygulama kapalıyken `bash guncelle.sh` (zip başka bir yere indiyse:
   `bash guncelle.sh ~/yol/EnglishPractice-main.zip`).
 - **İki bilgisayar eşitlemesi:** Linux'un resmi Google Drive programı yok; Drive klasörünü rclone, Insync ya da
-  google-drive-ocamlfuse gibi bir araçla bir klasöre bağlayıp Ayarlar → ☁️ İki bilgisayar'da o klasörü
+  google-drive-ocamlfuse gibi bir araçla bir klasöre bağlayıp Ayarlar → ☁️ Eşitleme'da o klasörü
   gösterin (`~/GoogleDrive`, `~/gdrive` gibi bilinen adlar kendiliğinden önerilir).
 - Windows ile farkları: `.bat` yerine `.sh` betikleri; Python ve Ollama'nın Linux sürümleri; görev çubuğu
   kimliği (Windows'a özgü) yerine `.desktop` kısayolu. Dersler, içerik, veriler ve ayarlar aynıdır.
@@ -92,7 +92,7 @@ parolası istenmez.
   istiyor" diye sorar (Sistem Ayarları → Gizlilik ve Güvenlik → Mikrofon).
 - **Güncellemek:** Windows'taki gibi uygulamanın içinden (Ayarlar → 🆕 Güncelleme); elle `bash guncelle.sh`.
 - **İki bilgisayar eşitlemesi:** Google Drive masaüstü uygulamasını (Google Drive for desktop) kur ve aynı hesapla
-  giriş yap; Ayarlar → ☁️ İki bilgisayar'da Drive klasörü kendiliğinden önerilir
+  giriş yap; Ayarlar → ☁️ Eşitleme'da Drive klasörü kendiliğinden önerilir
   (`~/Library/CloudStorage/GoogleDrive-…/My Drive/EnglishPractice`). Windows'taki bilgisayarınla aynı klasörü
   kullanabilirsin.
 - **Windows ile farkları:** dil modeli Apple'ın ekran kartında (Metal) çalışır; konuşma tanıma (Whisper)
@@ -596,7 +596,7 @@ Uygulama her bilgisayarda ayrı kurulur; **verilerin** (ilerleme, ders cevaplar�
 Google Drive üzerinden aynı tutulur:
 
 1. İki bilgisayarda da **Google Drive masaüstü uygulaması** aynı hesapla açık olsun.
-2. Verilerin bulunduğu bilgisayarda: **Ayarlar → ☁️ İki bilgisayar → Eşitlemeyi aç** (klasör kendiliğinden
+2. Verilerin bulunduğu bilgisayarda: **Ayarlar → ☁️ Eşitleme → Eşitlemeyi aç** (klasör kendiliğinden
    önerilir, ör. `G:\My Drive\EnglishPractice`).
 3. Öbür bilgisayarda aynısını yap ve **"… verilerini al"** de (o bilgisayardaki eski veri yedekte kalır).
 
@@ -604,7 +604,7 @@ Sonrası kendiliğinden: uygulama açılırken öbür bilgisayardaki son çalı�
 ve **kapanırken** (Ctrl+C ya da siyah pencereyi kapatınca) gönderir. Bilgisayar yeni açıldıysa Google Drive'ı
 (klasörün gelmesini ve son dosyanın inmesini) en çok 45 sn bekler; Drive son veriyi uygulama açıldıktan sonra getirirse
 açıkken (20 sn'de bir bakar) onu da alır ve sayfa yenilenir. Gönderim, buluta gelmiş ama henüz alınmamış yeni veriyi
-asla ezmez. Elle eşitlemek için Ayarlar → ☁️ İki bilgisayar → 🔄 Şimdi eşitle. **Bir seferde tek bilgisayarda aç:**
+asla ezmez. Elle eşitlemek için Ayarlar → ☁️ Eşitleme → 🔄 Şimdi eşitle. **Bir seferde tek bilgisayarda aç:**
 öbüründe açıksa uyarır. İkisinde de kapatmadan çalışılırsa birleştirilmez: daha yeni olan kalır, öbürü
 `data\backups\cakisma-….db` olarak yedeklenir ve uyarı gösterilir. "Daha yeni", verinin içindeki **son çalışma**
 (mesaj, kelime, tamamlanan ders, test, pratik günü) demektir; bir sayfayı açmak sayılmaz. Öbür bilgisayar eski
@@ -615,6 +615,23 @@ zaman yedek alınır.
 Uygulamanın kendisi ve modeller eşitlenmez: her bilgisayar yeni sürümü kendisi bildirir (Ayarlar → 🆕 Güncelleme).
 Linux bilgisayarda Drive klasörü için bkz. "Linux'ta kurulum".
 Ayrıntı: `app/backend/sync.py`.
+
+## Telefonda kullanma (Android)
+
+Yapay zekâ gerektirmeyen bölümler (Dersler ve tekrar, Kelimeler, Defter, Kalıplar, Testler, sözlük) telefonda
+**bilgisayar kapalıyken ve internetsiz** çalışır. Kurulum yok: telefonda Chrome ile
+`https://recepyagmur.github.io/EnglishPractice/` adresini aç, menüden **Ana ekrana ekle** de (ilk açılışta ~30 MB
+iner, bir kez). Ayrıntı: `mobile/README.md`.
+
+**Bilgisayarla eşitleme:** telefonda **Ayarlar → ☁️ Bilgisayarla eşitleme → Google Drive'a bağlan**. Google bir kez
+izin ister: uygulama yalnız **kendi oluşturduğu dosyalara** erişir (Drive'ındaki başka hiçbir şeyi göremez). Telefon
+Drive'da `EnglishPractice-Sync` klasörünü açar; bilgisayardaki uygulama (eşitlemesi açıkken) bu klasörü görünce
+kendiliğinden ona geçer (laptop da açıldığında geçer). **İlk buluşmada bilgisayardaki ilerleme esas alınır**:
+telefonda bağlanmadan önce yaptıkların bilgisayarda `cakisma-TELEFON-….db` olarak yedekte kalır. Sonrası
+bilgisayarlar arasındaki gibi: telefonda bir şey yapınca birkaç saniye içinde gönderilir, uygulama açılınca ve
+ekrana dönünce bilgisayardaki son çalışma alınır, iki yerde birden çalışılırsa daha yeni olan kalır (öbürü yedekte).
+Google oturumu bir saat geçerlidir; süresi dolunca üstte **"eşitlemek için dokun"** çubuğu çıkar (dokununca Google
+penceresi açılıp kendiliğinden kapanır).
 
 ## Yedekler ve geri dönme
 

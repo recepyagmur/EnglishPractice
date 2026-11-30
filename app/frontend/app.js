@@ -247,7 +247,7 @@ async function refreshStatus() {
   if (health?.restart_needed) {
     problems.unshift(`⟳ Uygulama güncellendi: yeni özelliklerin çalışması için uygulamayı kapatıp ${startScript} ile yeniden açın.`);
   }
-  if (health?.sync_notice) problems.unshift(`${health.sync_notice} (Ayarlar → İki bilgisayar)`);
+  if (health?.sync_notice) problems.unshift(`${health.sync_notice} (Ayarlar → Eşitleme)`);
   // The other computer's newer work arrived (Google Drive brought it after the page opened): show it.
   if (health && refreshStatus.replacedAt === undefined) refreshStatus.replacedAt = health.sync_replaced_at;
   if (health && health.sync_replaced_at !== refreshStatus.replacedAt) {

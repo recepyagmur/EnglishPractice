@@ -80,7 +80,8 @@ def page(index: str) -> str:
          '<link rel="stylesheet" href="style.css">\n  <link rel="stylesheet" href="mobile/mobile.css">'),
         ('<script src="text.js"></script>', '<script src="mobile/boot.js"></script>\n  <script src="text.js"></script>'),
         ('<script src="selftest.js"></script>',
-         '<script src="selftest.js"></script>\n  <script src="mobile/phone.js"></script>'),
+         '<script src="selftest.js"></script>\n  <script src="mobile/drive.js"></script>\n'
+         '  <script src="mobile/phone.js"></script>'),
     ]
     for old, new in swaps:
         if index.count(old) != 1:
@@ -104,7 +105,7 @@ def main() -> None:
     shutil.copytree(APP / "frontend", out)
     (out / "index.html").write_text(page((out / "index.html").read_text(encoding="utf-8")), encoding="utf-8")
     (out / "mobile").mkdir()
-    for name in ("boot.js", "phone.js", "mobile.css", "manifest.webmanifest"):
+    for name in ("boot.js", "drive.js", "phone.js", "mobile.css", "manifest.webmanifest"):
         shutil.copy2(MOBILE / name, out / "mobile" / name)
     app_bundle(out / "app-bundle.zip")
     (out / "pyodide").mkdir()
@@ -112,6 +113,7 @@ def main() -> None:
         shutil.copy2(src, out / "pyodide" / name)
     (out / "data").mkdir()
     shutil.copy2(dictionary, out / "data" / "dictionary.db")
+    shutil.copy2(MOBILE / "privacy.html", out / "privacy.html")  # linked from Google's consent screen
     (out / ".nojekyll").write_text("")  # GitHub Pages: serve every file as it is
 
     files = sorted(p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file() and p.name != ".nojekyll")
