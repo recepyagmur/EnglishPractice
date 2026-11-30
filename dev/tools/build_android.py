@@ -38,7 +38,7 @@ def main() -> None:
 
     subprocess.run([sys.executable, str(ROOT / "dev" / "tools" / "build_mobile.py"), str(STAGE)], check=True)
     shutil.rmtree(ASSETS, ignore_errors=True)
-    shutil.copytree(STAGE, ASSETS, ignore=shutil.ignore_patterns("sw.js", ".nojekyll"))  # files are local: no cache worker
+    shutil.copytree(STAGE, ASSETS)
 
     sdk = sdk_dir()
     (ANDROID / "local.properties").write_text(f"sdk.dir={sdk.as_posix()}\n", encoding="utf-8")

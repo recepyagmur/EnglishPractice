@@ -1,8 +1,9 @@
 "use strict";
 
-/* English Practice on a phone (mobile/README.md). Loaded before the app's scripts: the page is the computer's,
-   and its /api/ requests are answered in the browser by the same Python routes (Pyodide, mobile/py/ep_mobile.py)
-   on a database kept in this browser (IndexedDB). Nothing goes to a server. */
+/* English Practice on a phone: the Android app's page (android/, mobile/README.md). Loaded before the app's
+   scripts: the page is the computer's, and its /api/ requests are answered inside the app by the same Python
+   routes (Pyodide, mobile/py/ep_mobile.py) on a database kept in the app's storage (IndexedDB). Nothing goes to a
+   server. */
 
 window.EP_MOBILE = true;
 
@@ -13,13 +14,12 @@ const Phone = (() => {
     if (el) el.textContent = text;
   };
 
-  // "Hazırlanıyor" cover until Python is ready (the first time it also downloads the app, ~30 MB).
+  // "Hazırlanıyor" cover until Python is ready.
   document.addEventListener("DOMContentLoaded", () => {
     if (document.getElementById("phone-loading") || Phone.ready) return;
     const cover = document.createElement("div");
     cover.id = "phone-loading";
-    cover.innerHTML = '<img src="logo.svg" alt=""><p id="phone-loading-text">Hazırlanıyor…</p>'
-      + (window.EPAndroid ? "" : '<p class="muted small">İlk açılışta uygulama telefona iner (~30 MB, bir kez); sonra internetsiz çalışır.</p>');
+    cover.innerHTML = '<img src="logo.svg" alt=""><p id="phone-loading-text">Hazırlanıyor…</p>';
     document.body.append(cover);
   });
 
@@ -79,7 +79,7 @@ const Phone = (() => {
     document.getElementById("phone-loading")?.remove();
   }, (err) => {
     console.error(err);
-    status(`⚠️ Açılamadı: ${err.message || err}. ${window.EPAndroid ? "Uygulamayı kapatıp yeniden aç." : "İnternete bağlıyken sayfayı yenile."}`);
+    status(`⚠️ Açılamadı: ${err.message || err}. Uygulamayı kapatıp yeniden aç.`);
   });
 
   // The page's /api/ requests → Python. They wait until Python is ready.
@@ -97,11 +97,6 @@ const Phone = (() => {
     if (method !== "GET" && statusCode < 400) window.dispatchEvent(new Event("ep-data-changed"));  // → drive.js
     return new Response(text, { status: statusCode, headers: { "Content-Type": type } });
   };
-
-  // The site keeps itself on the phone with a service worker; the Android app has its files inside the APK.
-  if ("serviceWorker" in navigator && !window.EPAndroid) {
-    window.addEventListener("load", () => navigator.serviceWorker.register(`${base}sw.js`).catch(() => {}));
-  }
 
   return { ready: false, started, save, base, get FS() { return pyodide.FS; }, get name() { return localStorage.getItem("ep.phoneName"); } };
 })();

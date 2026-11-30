@@ -624,19 +624,17 @@ Yapay zekâ gerektirmeyen bölümler (Dersler ve tekrar, Kelimeler, Defter, Kal�
 **Kurulum:** telefonda GitHub'daki **Releases** sayfasından en yeni `EnglishPractice-….apk` dosyasını indir ve aç.
 Android "bilinmeyen kaynaklardan yükleme" iznini sorarsa (Chrome / Dosyalar için) bir kez izin ver. Android 8 ve
 üstü. Yeni sürüm çıkınca uygulama üstte haber verir; dokununca yeni APK iner, eskisinin üzerine kurulur (veriler
-kalır). Aynı uygulama tarayıcıda da çalışır: `https://recepyagmur.github.io/EnglishPractice/`.
-Ayrıntı: `mobile/README.md`; APK'nın kendisi: `android/`, derleme `dev/tools/build_android.py`.
+kalır). Ayrıntı: `mobile/README.md`; APK'nın kendisi: `android/`, derleme `dev/tools/build_android.py`.
 
 **Bilgisayarla eşitleme:** telefonda **Ayarlar → ☁️ Bilgisayarla eşitleme → Google Drive'a bağlan**. Google bir kez
-izin ister (uygulamada telefonun Google hesabıyla; tarayıcıda Google penceresinde): uygulama yalnız **kendi
+izin ister (telefondaki Google hesabın için): uygulama yalnız **kendi
 oluşturduğu dosyalara** erişir (Drive'ındaki başka hiçbir şeyi göremez). Telefon
 Drive'da `EnglishPractice-Sync` klasörünü açar; bilgisayardaki uygulama (eşitlemesi açıkken) bu klasörü görünce
 kendiliğinden ona geçer (laptop da açıldığında geçer). **İlk buluşmada bilgisayardaki ilerleme esas alınır**:
 telefonda bağlanmadan önce yaptıkların bilgisayarda `cakisma-TELEFON-….db` olarak yedekte kalır. Sonrası
 bilgisayarlar arasındaki gibi: telefonda bir şey yapınca birkaç saniye içinde gönderilir, uygulama açılınca ve
 ekrana dönünce bilgisayardaki son çalışma alınır, iki yerde birden çalışılırsa daha yeni olan kalır (öbürü yedekte).
-Uygulamada izin bir kez verilince sonraki açılışlarda dokunmadan eşitlenir. Tarayıcıda Google oturumu bir saat
-geçerlidir; süresi dolunca üstte **"eşitlemek için dokun"** çubuğu çıkar.
+İzin bir kez verilince sonraki açılışlarda dokunmadan eşitlenir.
 
 ## Yedekler ve geri dönme
 

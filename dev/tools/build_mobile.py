@@ -1,6 +1,6 @@
-"""Build the phone app (mobile/README.md) as a static site: the computer's page + the phone's additions, the app's
-Python code and content (app-bundle.zip), Pyodide with only the packages the app needs, the dictionary, and the
-service worker's file list. The same script builds the site published on GitHub Pages.
+"""Build the inside of the Android app (mobile/README.md; dev/tools/build_android.py puts it into the APK): the
+computer's page + the phone's additions, the app's Python code and content (app-bundle.zip), Pyodide with only the
+packages the app needs, and the dictionary.
 
     runtime\\python\\python.exe dev\\tools\\build_mobile.py [out_dir] [--dictionary data\\dictionary.db]
 
@@ -75,7 +75,7 @@ def app_bundle(out: Path) -> None:
 def page(index: str) -> str:
     """The computer's index.html with the phone's additions."""
     swaps = [
-        ('<link rel="manifest" href="manifest.json">', '<link rel="manifest" href="mobile/manifest.webmanifest">'),
+        ('  <link rel="manifest" href="manifest.json">\n', ""),  # the computer's app window only
         ('<link rel="stylesheet" href="style.css">',
          '<link rel="stylesheet" href="style.css">\n  <link rel="stylesheet" href="mobile/mobile.css">'),
         ('<script src="text.js"></script>', '<script src="mobile/boot.js"></script>\n  <script src="text.js"></script>'),
@@ -105,7 +105,7 @@ def main() -> None:
     shutil.copytree(APP / "frontend", out)
     (out / "index.html").write_text(page((out / "index.html").read_text(encoding="utf-8")), encoding="utf-8")
     (out / "mobile").mkdir()
-    for name in ("boot.js", "drive.js", "phone.js", "mobile.css", "manifest.webmanifest"):
+    for name in ("boot.js", "drive.js", "phone.js", "mobile.css"):
         shutil.copy2(MOBILE / name, out / "mobile" / name)
     app_bundle(out / "app-bundle.zip")
     (out / "pyodide").mkdir()
@@ -113,21 +113,10 @@ def main() -> None:
         shutil.copy2(src, out / "pyodide" / name)
     (out / "data").mkdir()
     shutil.copy2(dictionary, out / "data" / "dictionary.db")
-    shutil.copy2(MOBILE / "privacy.html", out / "privacy.html")  # linked from Google's consent screen
-    (out / ".nojekyll").write_text("")  # GitHub Pages: serve every file as it is
+    shutil.copy2(MOBILE / "privacy.html", out / "privacy.html")  # Ayarlar → eşitleme: "Gizlilik"
 
-    files = sorted(p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file() and p.name != ".nojekyll")
-    digest = hashlib.sha256()
-    for name in files:
-        digest.update(name.encode())
-        digest.update(hashlib.sha256((out / name).read_bytes()).digest())
-    version = f"ep-{digest.hexdigest()[:12]}"
-    sw = (MOBILE / "sw.js").read_text(encoding="utf-8")
-    sw = sw.replace('"__VERSION__"', json.dumps(version)).replace("__FILES__", json.dumps(["./", *files]))
-    (out / "sw.js").write_text(sw, encoding="utf-8")
-
-    size = sum((out / name).stat().st_size for name in files)
-    print(f"{out} — {len(files)} dosya, {size / 1e6:.1f} MB, sürüm {version}")
+    files = [p for p in out.rglob("*") if p.is_file()]
+    print(f"{out} — {len(files)} dosya, {sum(p.stat().st_size for p in files) / 1e6:.1f} MB")
 
 
 if __name__ == "__main__":

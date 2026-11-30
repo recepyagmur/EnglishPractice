@@ -10,8 +10,6 @@
    upload what it changed. The page reloads when the data here was replaced. */
 
 const PhoneSync = (() => {
-  const CLIENT_ID = "133210199706-lnbcfalec68e016cinjs100st9he5ph6.apps.googleusercontent.com";
-  const SCOPE = "https://www.googleapis.com/auth/drive.file";
   const FOLDER = "EnglishPractice-Sync";
   const FOLDER_TYPE = "application/vnd.google-apps.folder";
   const TYPES = { "app.db": "application/octet-stream", "sync.json": "application/json", "lock.json": "application/json" };
@@ -35,72 +33,10 @@ const PhoneSync = (() => {
 
   class NeedsSignIn extends Error {}
 
-  /* ------------------------------------------------------------ Google sign-in (Identity Services) */
-
-  let tokenClient = null;
-  let preparing = null;
-  let pending = null;
   const token = () => {
     const t = keep.get("token");
     return t && t.exp > Date.now() + 60000 ? t.value : null;
   };
-
-  /** Google's sign-in script (online only), loaded once; ready before a tap so the popup is allowed. */
-  function prepare() {
-    if (test || tokenClient || window.EPAndroid) return Promise.resolve();  // the Android app: no browser sign-in
-    preparing ||= new Promise((resolve, reject) => {
-      const made = () => {
-        tokenClient = google.accounts.oauth2.initTokenClient({
-          client_id: CLIENT_ID,
-          scope: SCOPE,
-          callback: (r) => {
-            if (r.error || !google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) {
-              pending?.reject(new Error(r.error ? (r.error_description || r.error)
-                : "Drive izni verilmedi: Google penceresinde Drive kutusunu işaretle."));
-            } else {
-              keep.set("token", { value: r.access_token, exp: Date.now() + Number(r.expires_in) * 1000 });
-              pending?.resolve(r.access_token);
-            }
-            pending = null;
-          },
-          error_callback: (e) => {
-            pending?.reject(new Error(e.type === "popup_closed" ? "Google penceresi kapatıldı."
-              : e.type === "popup_failed_to_open" ? "Google penceresi açılamadı (açılır pencere engeli?)."
-                : e.message || e.type));
-            pending = null;
-          },
-        });
-        resolve();
-      };
-      if (window.google?.accounts?.oauth2) return made();
-      const s = document.createElement("script");
-      s.src = "https://accounts.google.com/gsi/client";
-      s.onload = made;
-      s.onerror = () => {
-        s.remove();
-        reject(new Error("Google'a ulaşılamadı: internet bağlantını denetle."));
-      };
-      document.head.append(s);
-    }).catch((e) => {
-      preparing = null;  // the next try loads it again
-      throw e;
-    });
-    return preparing;
-  }
-
-  /** Ask Google for a token. Must be called straight from a tap (a popup opens; it closes by itself when the
-   *  learner already allowed the app). */
-  function signIn(prompt) {
-    if (test) {
-      keep.set("token", { value: test.token, exp: Date.now() + 3600e3 });
-      return Promise.resolve(test.token);
-    }
-    if (!tokenClient) return Promise.reject(new Error("Google'a ulaşılamadı: internet bağlantını denetle."));
-    return new Promise((resolve, reject) => {
-      pending = { resolve, reject };
-      tokenClient.requestAccessToken({ prompt });
-    });
-  }
 
   /* ------------------------------------------- the Android app: the phone's Google account (no browser) */
 
@@ -134,13 +70,16 @@ const PhoneSync = (() => {
     });
   }
 
-  /** A valid token before a round: kept, or (Android) asked silently, or from a tap (`interactive`). */
+  /** A valid token before a round: kept, or from the phone's Google account (silently, or with Google's consent
+   *  screen after a tap: `interactive`). Tests: the fake Drive's token. */
   function ensureToken(interactive) {
     if (token()) return Promise.resolve();
-    if (test) return signIn("");
+    if (test) {
+      keep.set("token", { value: test.token, exp: Date.now() + 3600e3 });
+      return Promise.resolve();
+    }
     if (android) return androidToken(interactive);
-    if (interactive) return signIn(connected() ? "" : "consent");  // a popup: straight from the tap
-    return Promise.reject(new NeedsSignIn("Google oturumu gerekli."));
+    return Promise.reject(new Error("Drive eşitlemesi yalnız Android uygulamasında."));
   }
   /** Can a round run without the learner (kept token, or the Android app can ask silently)? */
   const canSync = () => Boolean(token()) || (Boolean(android) && !needsConsent);
@@ -276,8 +215,6 @@ const PhoneSync = (() => {
   const onOpen = () => (connected() && canSync() ? round() : Promise.resolve(emit()));
 
   async function disconnect() {
-    const t = keep.get("token")?.value;
-    if (t && !test && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(t, () => {});
     for (const key of ["token", "connected", "folder", "last", "dirty"]) keep.del(key);
     lastError = null;
     (await Phone.started).sync_forget();
@@ -308,10 +245,9 @@ const PhoneSync = (() => {
   setInterval(() => {
     if (connected() && canSync() && Phone.ready && document.visibilityState === "visible") round().catch(() => {});
   }, CHECK_EVERY);
-  if (connected() && navigator.onLine && !android) prepare().catch(() => {});
 
   return {
-    connected, state, connect, round, onOpen, disconnect, dismiss, prepare,
+    connected, state, connect, round, onOpen, disconnect, dismiss,
     subscribe(f) { listeners.add(f); f(state()); },
   };
 })();

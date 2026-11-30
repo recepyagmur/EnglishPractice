@@ -97,11 +97,7 @@ const phoneSyncBody = document.createElement("div");
 phoneSyncBody.id = "phone-sync-body";
 phoneSyncSection.append(lnode("p", "", privacyLink), phoneSyncBody);
 document.querySelector(".sync-section")?.after(phoneSyncSection);
-// Opening Settings: Google's sign-in script is loaded then (not on every start), ready for the tap.
-window.loadSyncSection = async () => {
-  PhoneSync.prepare().catch(() => {});
-  renderSync(PhoneSync.state());
-};
+window.loadSyncSection = async () => renderSync(PhoneSync.state());
 
 // A bar under the top of the page: "tap to sync" when the Google session ran out, and sync messages.
 const syncBar = Text.create("button", "", "phone-sync-bar");
@@ -167,8 +163,7 @@ function renderSync(s) {
       Text.create("span", `Bu telefon: ${s.phone} · son eşitleme: ${syncWhen(last.at)}`, "muted small"),
       last.cloud?.machine && Text.create("span", `Drive'daki son kayıt: ${last.cloud.machine} · ${syncWhen(last.cloud.saved_at)}`
         + (last.cloud.activity ? ` · son çalışma: ${syncWhen(last.cloud.activity)}` : ""), "muted small"),
-      !s.signedIn && Text.create("span", window.EPAndroid ? "Google izni gerekiyor; eşitlemek için «Şimdi eşitle»ye dokun."
-        : "Google oturumu bir saatte biter; eşitlemek için «Şimdi eşitle»ye dokun.", "muted small")),
+      !s.signedIn && Text.create("span", "Google izni gerekiyor; eşitlemek için «Şimdi eşitle»ye dokun.", "muted small")),
     last.notice && lnode("div", "sync-notice", Text.create("span", last.notice),
       act("Tamam", "ghost small", () => PhoneSync.dismiss())),
     lnode("div", "sync-row",

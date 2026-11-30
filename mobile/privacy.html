@@ -16,17 +16,19 @@
 <body>
 <main>
   <h1>English Practice — Gizlilik</h1>
-  <p>English Practice'in telefon sürümü bir web sayfasıdır ve <b>sunucusu yoktur</b>: her şey telefonunun tarayıcısında
-    çalışır. Verilerin (ilerlemen, kelimelerin, test sonuçların) yalnız telefonunda (tarayıcının deposunda) ve —
+  <p>English Practice'in Android uygulamasının <b>sunucusu yoktur</b>: her şey telefonunda, uygulamanın içinde
+    çalışır. Verilerin (ilerlemen, kelimelerin, test sonuçların) yalnız telefonunda (uygulamanın kendi deposunda) ve —
     eşitlemeyi açarsan — <b>kendi Google Drive'ında</b> durur. Biz hiçbir veriyi görmeyiz, toplamayız, saklamayız;
     reklam, analiz ya da izleme yoktur.</p>
   <h2>Google Drive izni</h2>
-  <p>"Google Drive'a bağlan" dersen Google senden tek bir izin ister: <code>drive.file</code>. Bu izinle uygulama
+  <p>"Google Drive'a bağlan" dersen Google, telefonundaki Google hesabın için senden tek bir izin ister:
+    <code>drive.file</code>. Bu izinle uygulama
     <b>yalnız kendi oluşturduğu</b> dosyalara erişebilir: Drive'ında açtığı <code>EnglishPractice-Sync</code> klasörü ve
     içindeki üç eşitleme dosyası (<code>app.db</code>, <code>sync.json</code>, <code>lock.json</code>). Drive'ındaki başka
-    hiçbir dosyayı göremez. Bu dosyalar telefonundan doğrudan Google'a gider; arada başka bir sunucu yoktur. Google
-    oturumunun anahtarı yalnız telefonunda bir saat tutulur. İzni istediğin zaman uygulamada "Bağlantıyı kes" ile ya da
-    Google hesabının <a href="https://myaccount.google.com/permissions">üçüncü taraf erişimi</a> sayfasından geri
+    hiçbir dosyayı göremez. Bu dosyalar telefonundan doğrudan Google'a gider; arada başka bir sunucu yoktur. Google'ın
+    verdiği erişim anahtarı yalnız telefonunda kısa süre (bir saatten az) tutulur. Uygulama ayrıca günde en çok bir kez
+    GitHub'a yeni sürüm olup olmadığını sorar (seninle ilgili bir bilgi gönderilmez). İzni Google hesabının
+    <a href="https://myaccount.google.com/permissions">üçüncü taraf erişimi</a> sayfasından istediğin zaman geri
     alabilirsin; dosyaları silmek istersen Drive'dan sil.</p>
   <h2>Kaynaklar</h2>
   <p>Kaynak kodu açıktır: <a href="https://github.com/recepyagmur/EnglishPractice">github.com/recepyagmur/EnglishPractice</a>.
@@ -34,16 +36,18 @@
 
   <h1 lang="en" style="margin-top:2.5em">English Practice — Privacy</h1>
   <div lang="en">
-    <p>The phone version of English Practice is a web page with <b>no server</b>: everything runs in your phone's
-      browser. Your data (progress, words, test results) stays on your phone (the browser's storage) and — if you turn
+    <p>The English Practice Android app has <b>no server</b>: everything runs on your phone, inside the app. Your
+      data (progress, words, test results) stays on your phone (the app's own storage) and — if you turn
       on sync — in <b>your own Google Drive</b>. We never see, collect or store any data; there are no ads, analytics or
       tracking.</p>
     <h2>Google Drive permission</h2>
-    <p>"Connect to Google Drive" asks Google for one permission: <code>drive.file</code>. With it the app can only access
+    <p>"Connect to Google Drive" asks Google, for the Google account on your phone, for one permission:
+      <code>drive.file</code>. With it the app can only access
       the files <b>it created itself</b>: the <code>EnglishPractice-Sync</code> folder in your Drive and the three sync
       files in it. It cannot see any other file in your Drive. The files go straight from your phone to Google, with no
-      server in between. The Google session token is kept on your phone for one hour only. You can revoke the
-      permission at any time with "Bağlantıyı kes" (disconnect) in the app, or on your Google Account's
+      server in between. The access token Google gives is kept on your phone for less than an hour. Once a day at
+      most the app also asks GitHub whether a new version exists (nothing about you is sent). You can revoke the
+      permission at any time on your Google Account's
       <a href="https://myaccount.google.com/permissions">third-party access</a> page; delete the files in Drive if you
       wish.</p>
     <p>Source code: <a href="https://github.com/recepyagmur/EnglishPractice">github.com/recepyagmur/EnglishPractice</a>.
