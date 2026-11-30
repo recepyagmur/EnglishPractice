@@ -40,6 +40,8 @@ window.updateCorrectionsNote = () => {};
 /** Read English aloud with the phone's own English voice (Android: Google's speech; works offline once the
  *  English voice data is on the phone). */
 window.speakText = (text) => {
+  // The Android app: Android's own text-to-speech (a WebView has no speechSynthesis).
+  if (window.EPAndroid && EPAndroid.speak(text, Number(store.get("phoneSpeechRate")) || 0.95)) return;
   if (!("speechSynthesis" in window)) return;
   speechSynthesis.cancel();
   const say = new SpeechSynthesisUtterance(text);
@@ -51,8 +53,31 @@ window.speakText = (text) => {
   speechSynthesis.speak(say);
 };
 window.stopSpeaking = () => {
+  if (window.EPAndroid) EPAndroid.stopSpeaking();
   if ("speechSynthesis" in window) speechSynthesis.cancel();
 };
+
+/* The Android app: a newer APK on GitHub (Releases, tag android-v<version>) → a bar to download it. At most once a
+   day, only the release list is asked (nothing about the learner is sent). */
+const APK_RELEASES = "https://api.github.com/repos/recepyagmur/EnglishPractice/releases?per_page=10";
+async function checkApkUpdate() {
+  if (!window.EPAndroid || !navigator.onLine) return;
+  let last = 0;
+  try { last = Number(localStorage.getItem("ep.apkCheck")) || 0; } catch { /* private */ }
+  if (Date.now() - last < 864e5) return;
+  try {
+    const list = await (await fetch(APK_RELEASES, { headers: { Accept: "application/vnd.github+json" } })).json();
+    localStorage.setItem("ep.apkCheck", String(Date.now()));
+    const newest = list.find((r) => !r.draft && !r.prerelease && /^android-v\d+\.\d+\.\d+$/.test(r.tag_name));
+    const num = (v) => v.split(".").reduce((n, x) => n * 1000 + Number(x), 0);
+    if (!newest || num(newest.tag_name.slice(9)) <= num(EPAndroid.version())) return;
+    const apk = newest.assets.find((a) => a.name.endsWith(".apk"));
+    window.dispatchEvent(new CustomEvent("ep-sync-message", {
+      detail: { text: `🆕 Yeni sürüm ${newest.tag_name.slice(9)} var — indirmek için dokun`,
+        open: apk ? apk.browser_download_url : newest.html_url },
+    }));
+  } catch { /* offline or GitHub unreachable: next time */ }
+}
 
 /* ------------------------------------------- sync with the computers through Google Drive (drive.js) */
 
@@ -87,25 +112,29 @@ let syncBarMessage = null;
 let syncBarTimer = null;
 syncBar.addEventListener("click", () => {
   if (syncBarMessage) {
+    if (syncBarMessage.open && window.EPAndroid) EPAndroid.openUrl(syncBarMessage.open);
     syncBarMessage = null;
     renderSync(PhoneSync.state());
     return;
   }
   PhoneSync.connect().catch(() => {});
 });
+// A message in the bar: a sync message (text, goes after 8 s) or a link to open ({text, open}, stays until tapped).
 window.addEventListener("ep-sync-message", (e) => {
-  syncBarMessage = e.detail;
+  syncBarMessage = typeof e.detail === "string" ? { text: e.detail } : e.detail;
   clearTimeout(syncBarTimer);
-  syncBarTimer = setTimeout(() => {
-    syncBarMessage = null;
-    renderSync(PhoneSync.state());
-  }, 8000);
+  if (!syncBarMessage.open) {
+    syncBarTimer = setTimeout(() => {
+      syncBarMessage = null;
+      renderSync(PhoneSync.state());
+    }, 8000);
+  }
   renderSync(PhoneSync.state());
 });
 
 function renderSync(s) {
   // The bar.
-  let bar = syncBarMessage;
+  let bar = syncBarMessage?.text;
   if (!bar && s.connected && s.running) bar = "☁️ Eşitleniyor…";
   else if (!bar && s.connected && !s.signedIn) bar = s.dirty ? "☁️ Yaptıkların bilgisayara gönderilmedi — eşitlemek için dokun"
     : "☁️ Drive ile eşitlemek için dokun";
@@ -138,7 +167,8 @@ function renderSync(s) {
       Text.create("span", `Bu telefon: ${s.phone} · son eşitleme: ${syncWhen(last.at)}`, "muted small"),
       last.cloud?.machine && Text.create("span", `Drive'daki son kayıt: ${last.cloud.machine} · ${syncWhen(last.cloud.saved_at)}`
         + (last.cloud.activity ? ` · son çalışma: ${syncWhen(last.cloud.activity)}` : ""), "muted small"),
-      !s.signedIn && Text.create("span", "Google oturumu bir saatte biter; eşitlemek için «Şimdi eşitle»ye dokun.", "muted small")),
+      !s.signedIn && Text.create("span", window.EPAndroid ? "Google izni gerekiyor; eşitlemek için «Şimdi eşitle»ye dokun."
+        : "Google oturumu bir saatte biter; eşitlemek için «Şimdi eşitle»ye dokun.", "muted small")),
     last.notice && lnode("div", "sync-notice", Text.create("span", last.notice),
       act("Tamam", "ghost small", () => PhoneSync.dismiss())),
     lnode("div", "sync-row",
@@ -149,3 +179,4 @@ function renderSync(s) {
     msg);
 }
 PhoneSync.subscribe(renderSync);
+Phone.started.then(() => setTimeout(checkApkUpdate, 5000), () => {});

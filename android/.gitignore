@@ -1,0 +1,13 @@
+# Gradle and Android Studio output, this computer's SDK path
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+# The app's web part is copied in by dev/tools/build_android.py from app/ and mobile/ (not kept twice)
+app/src/main/assets/
+# The signing key never goes into the repository (dev/tools/build_android.py reads it from outside)
+*.jks
+*.keystore
+signing.properties

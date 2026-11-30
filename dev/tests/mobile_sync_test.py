@@ -10,19 +10,13 @@ phone would not see it (checked). Never touches the real data.
 """
 
 import asyncio
-import functools
-import http.server
 import json
 import os
-import socket
 import subprocess
 import sys
 import tempfile
-import threading
 import time
-import urllib.parse
 import urllib.request
-import uuid
 from pathlib import Path
 
 import websockets
@@ -33,7 +27,6 @@ ROOT = Path(__file__).resolve().parents[2]
 SITE = ROOT / "build" / "mobile"
 APP = str(ROOT / "app")
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
-TOKEN = "test-token"
 TMP = Path(tempfile.mkdtemp())
 DRIVE = TMP / "My Drive"
 DRIVE.mkdir()
@@ -62,131 +55,10 @@ def pc_words(pc: str) -> list:
     return json.loads(run(pc, "print(json.dumps(words()))"))
 
 
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fake_drive import TOKEN, free_port, start  # noqa: E402
 
-
-# ---------------------------------------------------------------------------------- fake Google Drive
-
-class FakeDrive:
-    """Files by id → their path under DRIVE. Only what was created through the API is listed (drive.file)."""
-
-    def __init__(self) -> None:
-        self.items: dict[str, dict] = {}  # id → {"path", "folder", "parent"}
-        self.log: list[str] = []
-        self.duplicates: list[str] = []
-        self.lock = threading.Lock()
-
-    def visible(self, item_id: str) -> dict | None:
-        item = self.items.get(item_id)
-        return item if item and item["path"].exists() else None
-
-
-DRIVE_API = FakeDrive()
-
-
-class Handler(http.server.SimpleHTTPRequestHandler):
-    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".mjs": "text/javascript",
-                      ".js": "text/javascript", ".wasm": "application/wasm",
-                      ".webmanifest": "application/manifest+json"}
-
-    def log_message(self, *args) -> None:
-        pass
-
-    def _json(self, data, status=200) -> None:
-        body = json.dumps(data).encode()
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
-
-    def _drive(self, method: str) -> bool:
-        url = urllib.parse.urlsplit(self.path)
-        if not url.path.startswith("/fake-drive/"):
-            return False
-        if self.headers.get("Authorization") != f"Bearer {TOKEN}":
-            self._json({"error": "unauthorized"}, 401)
-            return True
-        path = url.path[len("/fake-drive"):]
-        qs = dict(urllib.parse.parse_qsl(url.query))
-        body = self.rfile.read(int(self.headers.get("Content-Length") or 0)) if method in ("POST", "PATCH") else b""
-        d = DRIVE_API
-        with d.lock:
-            d.log.append(f"{method} {path}")
-            if method == "GET" and path == "/drive/v3/files":
-                q = qs.get("q", "")
-                if "in parents" in q:
-                    parent = q.split("'")[1]
-                    files = [{"id": i, "name": it["path"].name} for i, it in d.items.items()
-                             if it["parent"] == parent and d.visible(i)]
-                else:
-                    name = q.split("'")[1]
-                    files = [{"id": i, "name": name} for i, it in d.items.items()
-                             if it["folder"] and it["path"].name == name and d.visible(i)]
-                return self._json({"files": files}) or True
-            if method == "GET" and path.startswith("/drive/v3/files/"):
-                item_id = path.rsplit("/", 1)[1]
-                item = d.visible(item_id)
-                if not item:
-                    return self._json({"error": "not found"}, 404) or True
-                if qs.get("alt") == "media":
-                    data = item["path"].read_bytes()
-                    self.send_response(200)
-                    self.send_header("Content-Type", "application/octet-stream")
-                    self.send_header("Content-Length", str(len(data)))
-                    self.end_headers()
-                    self.wfile.write(data)
-                    return True
-                return self._json({"id": item_id, "trashed": False}) or True
-            if method == "POST" and path == "/drive/v3/files":  # a folder
-                meta = json.loads(body)
-                p = DRIVE / meta["name"]
-                if p.exists():
-                    d.duplicates.append(meta["name"])
-                p.mkdir(exist_ok=True)
-                item_id = uuid.uuid4().hex
-                d.items[item_id] = {"path": p, "folder": True, "parent": None}
-                return self._json({"id": item_id}) or True
-            if method == "POST" and path == "/upload/drive/v3/files":  # multipart: metadata + content
-                boundary = self.headers["Content-Type"].split("boundary=")[1].encode()
-                parts = [p for p in body.split(b"--" + boundary) if p.strip() not in (b"", b"--")]
-                meta = json.loads(parts[0].split(b"\r\n\r\n", 1)[1])
-                content = parts[1].split(b"\r\n\r\n", 1)[1][:-2]  # minus the \r\n before the next boundary
-                folder = d.items[meta["parents"][0]]["path"]
-                p = folder / meta["name"]
-                if p.exists():  # Google would make a second file of that name; the phone would see only its own
-                    d.duplicates.append(meta["name"])
-                p.write_bytes(content)
-                item_id = uuid.uuid4().hex
-                d.items[item_id] = {"path": p, "folder": False, "parent": meta["parents"][0]}
-                return self._json({"id": item_id}) or True
-            if method == "PATCH" and path.startswith("/upload/drive/v3/files/"):
-                item = d.visible(path.rsplit("/", 1)[1])
-                if not item:
-                    return self._json({"error": "not found"}, 404) or True
-                with open(item["path"], "wb") as f:  # in place, as Google Drive brings a new version down
-                    f.write(body)
-                return self._json({"id": path.rsplit("/", 1)[1]}) or True
-        self._json({"error": f"not faked: {method} {path}"}, 400)
-        return True
-
-    def do_GET(self):
-        if not self._drive("GET"):
-            super().do_GET()
-
-    def do_POST(self):
-        self._drive("POST")
-
-    def do_PATCH(self):
-        self._drive("PATCH")
-
-
-SITE_PORT = free_port()
-server = http.server.ThreadingHTTPServer(("127.0.0.1", SITE_PORT), functools.partial(Handler, directory=str(SITE)))
-threading.Thread(target=server.serve_forever, daemon=True).start()
+server, SITE_PORT, DRIVE_API = start(SITE, DRIVE)
 URL = f"http://127.0.0.1:{SITE_PORT}/index.html"
 
 CDP_PORT = free_port()
@@ -342,7 +214,7 @@ async def main():
 
         # 10. Only the phone's own three files, never created twice.
         names = sorted(p.name for p in SYNC_DIR.iterdir())
-        created = sorted(it["path"].name for it in DRIVE_API.items.values() if not it["folder"])
+        created = DRIVE_API.created_files()
         check(names == created == ["app.db", "lock.json", "sync.json"], f"Drive klasöründe yalnız telefonun dosyaları ({names})")
         check(not DRIVE_API.duplicates, f"hiçbir dosya iki kez oluşturulmadı ({DRIVE_API.duplicates})")
         errors = await js("JSON.stringify(PhoneSync.state().error ?? null)")

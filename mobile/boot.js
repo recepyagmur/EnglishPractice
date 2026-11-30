@@ -19,7 +19,7 @@ const Phone = (() => {
     const cover = document.createElement("div");
     cover.id = "phone-loading";
     cover.innerHTML = '<img src="logo.svg" alt=""><p id="phone-loading-text">Hazırlanıyor…</p>'
-      + '<p class="muted small">İlk açılışta uygulama telefona iner (~30 MB, bir kez); sonra internetsiz çalışır.</p>';
+      + (window.EPAndroid ? "" : '<p class="muted small">İlk açılışta uygulama telefona iner (~30 MB, bir kez); sonra internetsiz çalışır.</p>');
     document.body.append(cover);
   });
 
@@ -79,7 +79,7 @@ const Phone = (() => {
     document.getElementById("phone-loading")?.remove();
   }, (err) => {
     console.error(err);
-    status(`⚠️ Açılamadı: ${err.message || err}. İnternete bağlıyken sayfayı yenile.`);
+    status(`⚠️ Açılamadı: ${err.message || err}. ${window.EPAndroid ? "Uygulamayı kapatıp yeniden aç." : "İnternete bağlıyken sayfayı yenile."}`);
   });
 
   // The page's /api/ requests → Python. They wait until Python is ready.
@@ -98,7 +98,8 @@ const Phone = (() => {
     return new Response(text, { status: statusCode, headers: { "Content-Type": type } });
   };
 
-  if ("serviceWorker" in navigator) {
+  // The site keeps itself on the phone with a service worker; the Android app has its files inside the APK.
+  if ("serviceWorker" in navigator && !window.EPAndroid) {
     window.addEventListener("load", () => navigator.serviceWorker.register(`${base}sw.js`).catch(() => {}));
   }
 

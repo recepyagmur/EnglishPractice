@@ -17,6 +17,27 @@ kur" kontrolleri ve seviye sınavları bilgisayarın yapay zekâsını ister; te
   iner; sonra internet gerekmez. Yeni sürüm yayınlanınca bir sonraki açılışta kendiliğinden alınır.
 - **Ses:** "Dinle" alıştırmalarını telefonun kendi İngilizce sesi okur (Android: Google konuşma servisi).
 
+## Android uygulaması (APK)
+
+`android/` küçük bir Android projesi (Java, tek ekran): bu klasörden derlenen uygulamanın tamamı APK'nın içinde
+(`assets/www`, derleme betiği kopyalar) ve bir WebView'de APK'nın kendi dosyalarından açılır
+(`https://appassets.androidplatform.net/assets/www/`; `.mjs`/`.wasm` türleri `MainActivity`'deki dosya işleyicide).
+İnternet gerekmez, servis çalışanı kullanılmaz. WebView'de olmayanlar `window.EPAndroid` ile gelir: Drive izni
+telefonun Google hesabından (Google Identity `AuthorizationClient`; bir kez onaylanınca sessiz), İngilizce ses
+(Android TextToSpeech), bağlantıyı tarayıcıda açma, sürüm. Yeni sürüm: GitHub Releases'te `android-v<sürüm>`
+etiketli APK (uygulama günde bir bakar, üstte haber verir).
+
+```bash
+runtime\python\python.exe dev\tools\build_android.py                  # deneme APK'sı (build/EnglishPractice-debug.apk)
+runtime\python\python.exe dev\tools\build_android.py --release 1.0.1  # imzalı yayın APK'sı
+runtime\python\python.exe dev\tests\android_test.py                   # öykünücüde / USB'li telefonda
+```
+
+İmza anahtarı depoda DEĞİL: `../english_app-imza/signing.properties` (ya da `EP_SIGNING`). Kaybolursa yeni APK
+eskisinin üzerine kurulamaz. Google Cloud'da Android OAuth istemcisi bu anahtarın SHA-1'i ve paket adıyla
+(`io.github.recepyagmur.englishpractice`) kayıtlı olmalı; yoksa Drive izni "DEVELOPER_ERROR" verir. Deneme APK'sı
+(debug) yalnız testler için: WebView hata ayıklaması açık, `driveTest` ile sahte Drive'a bağlanır.
+
 ## Eşitleme (Google Drive)
 
 Telefonun diskinde Drive klasörü yok ve Google izni (`drive.file`) yalnız uygulamanın **kendi oluşturduğu**

@@ -47,3 +47,4 @@ html.phone .phone-hide { display: none !important; }
   font-size: .85rem; background: color-mix(in srgb, var(--accent, #4a7) 16%, var(--bg, #111)); color: var(--text, #eee);
 }
 .phone-sync-bar[hidden] { display: none; }
+.phone-sync-section a { color: var(--accent, #5b8cff); }

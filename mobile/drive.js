@@ -47,7 +47,7 @@ const PhoneSync = (() => {
 
   /** Google's sign-in script (online only), loaded once; ready before a tap so the popup is allowed. */
   function prepare() {
-    if (test || tokenClient) return Promise.resolve();
+    if (test || tokenClient || window.EPAndroid) return Promise.resolve();  // the Android app: no browser sign-in
     preparing ||= new Promise((resolve, reject) => {
       const made = () => {
         tokenClient = google.accounts.oauth2.initTokenClient({
@@ -102,14 +102,61 @@ const PhoneSync = (() => {
     });
   }
 
+  /* ------------------------------------------- the Android app: the phone's Google account (no browser) */
+
+  const android = test ? null : window.EPAndroid || null;  // android/.../MainActivity.java
+  let needsConsent = false;  // the Android app asked silently and Google wants the learner's OK first
+  const replies = {};
+  window.EPAndroidReply = (id, r) => {
+    replies[id]?.(r);
+    delete replies[id];
+  };
+
+  /** A token from the phone's Google account. Silent once the learner allowed the app (no tap needed when the
+   *  app opens); `interactive`: Google's own consent screen when needed. Google does not say when it expires:
+   *  taken as 50 minutes, and asked again silently when Drive refuses it. */
+  function androidToken(interactive) {
+    return new Promise((resolve, reject) => {
+      const id = Math.random().toString(36).slice(2);
+      replies[id] = (r) => {
+        if (r.token) {
+          needsConsent = false;
+          keep.set("token", { value: r.token, exp: Date.now() + 50 * 60e3 });
+          resolve(r.token);
+        } else if (r.error === "needs_consent") {
+          needsConsent = true;
+          reject(new NeedsSignIn("Google izni gerekli: «Şimdi eşitle»ye dokun."));
+        } else {
+          reject(new Error(r.error === "cancelled" ? "Google izni verilmedi." : `Google: ${r.error}`));
+        }
+      };
+      android.requestDriveToken(id, interactive);
+    });
+  }
+
+  /** A valid token before a round: kept, or (Android) asked silently, or from a tap (`interactive`). */
+  function ensureToken(interactive) {
+    if (token()) return Promise.resolve();
+    if (test) return signIn("");
+    if (android) return androidToken(interactive);
+    if (interactive) return signIn(connected() ? "" : "consent");  // a popup: straight from the tap
+    return Promise.reject(new NeedsSignIn("Google oturumu gerekli."));
+  }
+  /** Can a round run without the learner (kept token, or the Android app can ask silently)? */
+  const canSync = () => Boolean(token()) || (Boolean(android) && !needsConsent);
+
   /* ------------------------------------------------------------------------------ Drive's API */
 
-  async function call(path, { method = "GET", body, headers = {}, raw = false } = {}) {
+  async function call(path, { method = "GET", body, headers = {}, raw = false } = {}, retried = false) {
     const t = token();
     if (!t) throw new NeedsSignIn("Google oturumu gerekli.");
     const r = await fetch(API + path, { method, body, headers: { Authorization: `Bearer ${t}`, ...headers } });
     if (r.status === 401) {
       keep.del("token");
+      if (android && !retried) {  // expired: the phone's account gives a new one silently
+        await androidToken(false);
+        return call(path, { method, body, headers, raw }, true);
+      }
       throw new NeedsSignIn("Google oturumunun süresi doldu.");
     }
     if (!r.ok) throw new Error(`Drive ${r.status}: ${(await r.text()).slice(0, 200)}`);
@@ -171,7 +218,7 @@ const PhoneSync = (() => {
 
   const connected = () => Boolean(keep.get("connected"));
   const state = () => ({
-    connected: connected(), signedIn: Boolean(token()), running: Boolean(running), error: lastError,
+    connected: connected(), signedIn: canSync(), running: Boolean(running), error: lastError,
     dirty: Boolean(keep.get("dirty")), last: keep.get("last"), phone: Phone.name,
   });
   const emit = () => listeners.forEach((f) => { try { f(state()); } catch (e) { console.error(e); } });
@@ -179,6 +226,7 @@ const PhoneSync = (() => {
   function round() {
     if (running) return running;
     running = (async () => {
+      await ensureToken(false);
       const ep = await Phone.started;
       const FS = Phone.FS;
       const folder = await folderId();
@@ -217,8 +265,7 @@ const PhoneSync = (() => {
 
   /** From a tap: sign in when needed (a popup), then a round. */
   function connect() {
-    const signedIn = token() ? Promise.resolve() : signIn(connected() ? "" : "consent");
-    return signedIn.then(round, (e) => {
+    return ensureToken(true).then(round, (e) => {
       lastError = e.message;
       emit();
       throw e;
@@ -226,7 +273,7 @@ const PhoneSync = (() => {
   }
 
   /** When the app opens: the latest from the computer, when the Google session is still valid. */
-  const onOpen = () => (connected() && token() ? round() : Promise.resolve(emit()));
+  const onOpen = () => (connected() && canSync() ? round() : Promise.resolve(emit()));
 
   async function disconnect() {
     const t = keep.get("token")?.value;
@@ -250,18 +297,18 @@ const PhoneSync = (() => {
     if (!connected()) return;
     keep.set("dirty", true);
     clearTimeout(pushTimer);
-    pushTimer = setTimeout(() => (token() ? round().catch(() => {}) : emit()), PUSH_DELAY);
+    pushTimer = setTimeout(() => (canSync() ? round().catch(() => {}) : emit()), PUSH_DELAY);
     emit();
   });
   // Back on screen: the computer may have new work. Leaving with unsent changes: send them now.
   document.addEventListener("visibilitychange", () => {
-    if (!connected() || !token() || !Phone.ready) return;
+    if (!connected() || !canSync() || !Phone.ready) return;
     if (document.visibilityState === "visible" || keep.get("dirty")) round().catch(() => {});
   });
   setInterval(() => {
-    if (connected() && token() && Phone.ready && document.visibilityState === "visible") round().catch(() => {});
+    if (connected() && canSync() && Phone.ready && document.visibilityState === "visible") round().catch(() => {});
   }, CHECK_EVERY);
-  if (connected() && navigator.onLine) prepare().catch(() => {});
+  if (connected() && navigator.onLine && !android) prepare().catch(() => {});
 
   return {
     connected, state, connect, round, onOpen, disconnect, dismiss, prepare,

@@ -619,19 +619,24 @@ Ayrıntı: `app/backend/sync.py`.
 ## Telefonda kullanma (Android)
 
 Yapay zekâ gerektirmeyen bölümler (Dersler ve tekrar, Kelimeler, Defter, Kalıplar, Testler, sözlük) telefonda
-**bilgisayar kapalıyken ve internetsiz** çalışır. Kurulum yok: telefonda Chrome ile
-`https://recepyagmur.github.io/EnglishPractice/` adresini aç, menüden **Ana ekrana ekle** de (ilk açılışta ~30 MB
-iner, bir kez). Ayrıntı: `mobile/README.md`.
+**bilgisayar kapalıyken ve internetsiz** çalışır: Android uygulaması (APK, ~23 MB; dersler, sözlük, her şey içinde).
+
+**Kurulum:** telefonda GitHub'daki **Releases** sayfasından en yeni `EnglishPractice-….apk` dosyasını indir ve aç.
+Android "bilinmeyen kaynaklardan yükleme" iznini sorarsa (Chrome / Dosyalar için) bir kez izin ver. Android 8 ve
+üstü. Yeni sürüm çıkınca uygulama üstte haber verir; dokununca yeni APK iner, eskisinin üzerine kurulur (veriler
+kalır). Aynı uygulama tarayıcıda da çalışır: `https://recepyagmur.github.io/EnglishPractice/`.
+Ayrıntı: `mobile/README.md`; APK'nın kendisi: `android/`, derleme `dev/tools/build_android.py`.
 
 **Bilgisayarla eşitleme:** telefonda **Ayarlar → ☁️ Bilgisayarla eşitleme → Google Drive'a bağlan**. Google bir kez
-izin ister: uygulama yalnız **kendi oluşturduğu dosyalara** erişir (Drive'ındaki başka hiçbir şeyi göremez). Telefon
+izin ister (uygulamada telefonun Google hesabıyla; tarayıcıda Google penceresinde): uygulama yalnız **kendi
+oluşturduğu dosyalara** erişir (Drive'ındaki başka hiçbir şeyi göremez). Telefon
 Drive'da `EnglishPractice-Sync` klasörünü açar; bilgisayardaki uygulama (eşitlemesi açıkken) bu klasörü görünce
 kendiliğinden ona geçer (laptop da açıldığında geçer). **İlk buluşmada bilgisayardaki ilerleme esas alınır**:
 telefonda bağlanmadan önce yaptıkların bilgisayarda `cakisma-TELEFON-….db` olarak yedekte kalır. Sonrası
 bilgisayarlar arasındaki gibi: telefonda bir şey yapınca birkaç saniye içinde gönderilir, uygulama açılınca ve
 ekrana dönünce bilgisayardaki son çalışma alınır, iki yerde birden çalışılırsa daha yeni olan kalır (öbürü yedekte).
-Google oturumu bir saat geçerlidir; süresi dolunca üstte **"eşitlemek için dokun"** çubuğu çıkar (dokununca Google
-penceresi açılıp kendiliğinden kapanır).
+Uygulamada izin bir kez verilince sonraki açılışlarda dokunmadan eşitlenir. Tarayıcıda Google oturumu bir saat
+geçerlidir; süresi dolunca üstte **"eşitlemek için dokun"** çubuğu çıkar.
 
 ## Yedekler ve geri dönme
 
