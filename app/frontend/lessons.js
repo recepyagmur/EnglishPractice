@@ -105,7 +105,8 @@ function renderLevels() {
   lessonsUi.el.grid.replaceChildren(...(list.length ? list.map((l) => lessonCard(l))
     : [Text.create("p", `${lessonsUi.level} seviyesinin dersleri yakında eklenecek.`, "muted")]));
   // The level exam, after the level's lessons.
-  lessonsUi.el.grid.append(examCard((lessonsUi.exams || []).find((e) => e.level === lessonsUi.level)));
+  // The level exam, after the level's lessons (its speaking and writing parts need the computer's AI).
+  if (!window.EP_MOBILE) lessonsUi.el.grid.append(examCard((lessonsUi.exams || []).find((e) => e.level === lessonsUi.level)));
 }
 
 /* ----------------------------------------------------------------- lesson */
@@ -131,7 +132,7 @@ async function loadLessonDetail(id, { force = false } = {}) {
     savedState.set(`lesson:${l.id}`, value);
   };
   lessonsUi.shownId = id;
-  view.replaceChildren(
+  view.replaceChildren(...[  // replaceChildren writes "null" for an absent part: leave those out
     lnode("div", "lesson-head", Text.create("span", `${l.level} · ${LEVEL_NAMES[l.level] || ""}`, "level-badge"),
       ...l.category_labels.map((c) => Text.create("span", c, "tag")),
       l.status !== "new" && l.best_score != null && deleteButton(
@@ -152,10 +153,11 @@ async function loadLessonDetail(id, { force = false } = {}) {
     renderSources(l.sources),
     l.next && lnode("div", "lesson-next", Text.create("span", "Sıradaki ders: ", "muted"),
       Object.assign(Text.create("a", `${l.next.title_tr} →`), { href: `#/lesson/${encodeURIComponent(l.next.id)}` })),
-  );
+  ].filter(Boolean));
 }
 
 function askTeacherButton(l) {
+  if (window.EP_MOBILE) return null;  // the teacher is the computer's AI
   const b = Text.create("button", "🧑‍🏫 Öğretmene sor", "ghost small ask-teacher");
   b.type = "button";
   b.title = "Bu dersle ilgili sorunu öğretmene Türkçe sor";
@@ -548,6 +550,7 @@ function renderMatch(li, ex, answered) {
 /** Questions from the AI, answered one sentence each. Kept (questions, answers, checks) until the learner
  *  deletes them; new questions come on top. */
 function renderSentenceBuilder(l, work) {
+  if (window.EP_MOBILE) return null;  // questions and checks come from the computer's AI
   const list = lnode("div", "sentence-list");
   const status = lnode("div", "");
   const btn = document.createElement("button");
@@ -646,6 +649,7 @@ function sentenceItem(lessonId, item, work, onDelete) {
 /* ---------------------------------------------------- conversation practice */
 
 function renderConversationPractice(l) {
+  if (window.EP_MOBILE) return null;
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "primary";

@@ -293,7 +293,7 @@ async function startPatternReview() {
 
 function patternModesFor(x, ownLeft) {
   const m = ["mc_en", "mc_tr", "listen", "fill", "order"];
-  if (ownLeft > 0) m.push("own");
+  if (ownLeft > 0 && !window.EP_MOBILE) m.push("own");  // checked by the computer's AI
   return m;
 }
 

@@ -234,8 +234,8 @@ async function openWordPopup(wordEl) {
   if (!result.entries.length) {
     popup.insertBefore(Text.create("div", result.available ? "Sözlükte bulunamadı." : "Çevrimdışı sözlük kurulu değil.",
       "muted small"), ai);
-    explain();
-  } else if (context && context.split(/\s+/).length > 2) {
+    if (!window.EP_MOBILE) explain();  // the AI's meaning: on the computer
+  } else if (context && context.split(/\s+/).length > 2 && !window.EP_MOBILE) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "ghost small";
@@ -248,7 +248,7 @@ async function openWordPopup(wordEl) {
     actions.append(btn);
   }
 
-  if (context && context.split(/\s+/).length > 2) {
+  if (context && context.split(/\s+/).length > 2 && !window.EP_MOBILE) {
     const tr = document.createElement("button");
     tr.type = "button";
     tr.className = "ghost small";

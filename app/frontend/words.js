@@ -184,7 +184,7 @@ async function renderExamples(w, box) {
     for (const ex of list) box.append(wordExampleRow(ex));
     if (!list.length) box.append(Text.create("div", "Henüz örnek cümle yok.", "muted small"));
     if (note) box.append(Text.create("div", note, "muted small"));
-    if (list.length < 6) {
+    if (list.length < 6 && !window.EP_MOBILE) {
       const gen = Text.create("button", list.length ? "🤖 Bir örnek daha üret" : "🤖 Örnek cümle üret", "ghost small");
       gen.type = "button";
       gen.title = "Yapay zeka örnek cümle yazar; hatasız ve kelimeyi içeren cümleler gösterilir";
@@ -382,7 +382,7 @@ function modesFor(w, ownLeft) {
   const m = ["listen"];
   if (w.tr) m.push("mc_en", "mc_tr");
   if (w.examples?.some((ex) => blankOut(ex.en, w.w))) m.push("fill");
-  if (ownLeft > 0) m.push("own");
+  if (ownLeft > 0 && !window.EP_MOBILE) m.push("own");  // checked by the computer's AI
   return m;
 }
 

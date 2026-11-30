@@ -18,3 +18,6 @@ docs/sohbet-arsivi/
 # The original design notes describe the developer's own computers: local only.
 ingilizce-pratik-uygulamasi.md
 ek-ozellik-kurulum-sihirbazi.md
+
+# The phone app site (dev/tools/build_mobile.py) and its download cache
+build/

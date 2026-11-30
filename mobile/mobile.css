@@ -1,0 +1,42 @@
+/* English Practice on a phone (mobile/README.md): the computer's page with the menu as a tab bar at the bottom,
+   room for the thumb, and no status pills (the phone has no AI services). Only with <html class="phone">. */
+
+html.phone, html.phone body { height: 100%; overscroll-behavior-y: contain; }
+html.phone .app { flex-direction: column-reverse; height: 100dvh; }
+
+html.phone .sidebar {
+  width: auto; flex-direction: row; padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+  border-right: 0; border-top: 1px solid var(--border); gap: 0;
+}
+html.phone .brand, html.phone .sidebar-foot { display: none; }
+html.phone .nav { flex-direction: row; flex: 1; justify-content: space-around; gap: 0; }
+html.phone .nav a {
+  flex: 1; flex-direction: column; justify-content: center; gap: 2px; padding: 6px 2px; min-width: 0;
+  border-radius: 10px; text-align: center; position: relative; font-size: .68rem; line-height: 1.1;
+}
+html.phone .nav-icon { width: auto; font-size: 1.25rem; }
+html.phone .nav-label { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+html.phone .nav-badge { position: absolute; top: 2px; right: 10%; }
+
+html.phone .topbar { padding: 6px 12px; min-height: 0; }
+html.phone .topbar:has(#status-msg:empty):has(#update-banner[hidden]) { display: none; }
+html.phone #status { display: none; }
+html.phone .page-inner { padding: 14px 12px 24px; }
+html.phone h2 { font-size: 1.2rem; }
+
+/* Bigger targets for fingers in exercises and cards. */
+html.phone .chip, html.phone .exercise-options button { min-height: 42px; }
+html.phone .exercise-form input { font-size: 16px; }  /* no zoom-in when typing on Android/iOS */
+html.phone input, html.phone select, html.phone textarea { font-size: 16px; }
+
+/* Settings: only what the phone uses (level, theme, the phone's voice speed, sync). */
+html.phone .phone-hide { display: none !important; }
+
+/* "Hazırlanıyor" cover while Python starts (mobile/boot.js). */
+#phone-loading {
+  position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 8px; padding: 24px; text-align: center; background: var(--bg, #111);
+  color: var(--text, #eee);
+}
+#phone-loading img { width: 72px; height: 72px; margin-bottom: 8px; }
+#phone-loading p { margin: 0; max-width: 320px; }
