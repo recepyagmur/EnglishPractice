@@ -28,7 +28,8 @@ def check(name, cond, detail=""):
 
 
 o = call("GET", "/api/words")
-check("5 seviye, hepsi dolu", len(o["levels"]) == 5 and all(l["total"] > 800 for l in o["levels"]),
+check("5 seviye + En sık 3000, hepsi dolu", [l["level"] for l in o["levels"]] == ["A1", "A2", "B1", "B2", "C1", "TOP3000"]
+      and all(l["total"] > 800 for l in o["levels"]),
       ", ".join(f"{l['level']} {l['total']}" for l in o["levels"]))
 a1 = call("GET", "/api/words/level/A1")["words"]
 check("her kelimenin Türkçe anlamı var", all(w["tr"] for w in a1))

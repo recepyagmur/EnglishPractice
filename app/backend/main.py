@@ -12,7 +12,7 @@ from fastapi.responses import Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import corrections, dictionary, errors, exams, lessons, llm_models, machine, ollama_client, patterns, progress, report, reset, reviews, scenarios, selftest, sessions, sync, teacher, teacher_speech, ui_state, updates, vocab, words, writing
+from . import core_routes, corrections, dictionary, errors, exams, lessons, llm_models, machine, ollama_client, patterns, progress, report, reset, reviews, scenarios, selftest, sessions, sync, teacher, teacher_speech, ui_state, updates, vocab, words, writing
 from .tts_tr import tts_tr
 from .chat import chat_turn, opening_turn
 from .corrections import worker as correction_worker
@@ -108,51 +108,17 @@ async def health():
     }
 
 
-# -------------------------------------------------------------- settings
+# ------------------------------------------- AI-free routes (also the phone app)
 
-@app.get("/api/settings")
-def read_settings():
-    return get_settings()
-
-
-@app.put("/api/settings")
-async def write_settings(changes: dict[str, str | int | float]):
-    previous = get_settings()
-    if "level" in changes:
-        changes = {**changes, "level_confirmed": "1"}
-    settings = update_settings(changes)
+def _reload_models(previous: dict, settings: dict) -> None:
     if settings["llm_model"] != previous["llm_model"]:
         llm_models.manager.activate()
     if settings["whisper_model"] != previous["whisper_model"]:
         load_whisper(settings["whisper_model"])
-    return settings
 
 
-@app.get("/api/state/{key}")
-def state_get(key: str):
-    """Saved work in progress (null when there is none)."""
-    if not ui_state.valid_key(key):
-        raise HTTPException(400, "Geçersiz anahtar.")
-    return {"value": ui_state.get(key)}
-
-
-@app.put("/api/state/{key}")
-async def state_put(key: str, request: Request):
-    if not ui_state.valid_key(key):
-        raise HTTPException(400, "Geçersiz anahtar.")
-    try:
-        ui_state.put(key, (await request.json()).get("value"))
-    except ValueError as e:
-        raise HTTPException(413, str(e))
-    return {"ok": True}
-
-
-@app.delete("/api/state/{key}")
-def state_delete(key: str):
-    if not ui_state.valid_key(key):
-        raise HTTPException(400, "Geçersiz anahtar.")
-    ui_state.delete(key)
-    return {"ok": True}
+core_routes.settings_hooks.append(_reload_models)
+app.include_router(core_routes.router)
 
 
 @app.get("/api/sync")
@@ -385,85 +351,7 @@ async def session_report(session_id: int):
 
 # -------------------------------------------------------------- progress
 
-@app.get("/api/stats")
-def stats(days: int = Query(default=30, ge=7, le=365)):
-    return progress.overview(days)
-
-
-@app.get("/api/weak-points")
-def weak_points(days: int = Query(default=30, ge=7, le=365)):
-    items = progress.weak_points(days)
-    for w in items:
-        w["lessons"] = lessons.for_category(w["category"])  # "📘 İlgili ders"
-    return items
-
-
 # --------------------------------------------------------------- lessons
-
-@app.get("/api/lessons")
-def lessons_overview():
-    """All lessons with progress, per-level counts and recommendations; the reviews due (backend/reviews.py)."""
-    return lessons.overview() | {"reviews": reviews.overview()}
-
-
-@app.get("/api/lessons/{lesson_id}")
-def lesson_detail(lesson_id: str):
-    lesson = lessons.open_lesson(lesson_id)
-    if lesson is None:
-        raise HTTPException(404, "Ders bulunamadı.")
-    return lesson | {"review_card": reviews.card(lessons.BY_ID[lesson_id])}  # 📌 Özet
-
-
-@app.get("/api/reviews")
-def reviews_overview():
-    """Finished lessons due for review today (spaced repetition), the next ones and the weak topics."""
-    return reviews.overview()
-
-
-@app.get("/api/reviews/count")
-def reviews_count():
-    return {"due": reviews.due_count()}  # the number next to 📘 Dersler in the menu
-
-
-@app.get("/api/reviews/{lesson_id}")
-def review_start(lesson_id: str):
-    """A review: the lesson's summary card and a short quiz of its own exercises."""
-    r = reviews.start(lesson_id)
-    if r is None:
-        raise HTTPException(404, "Ders bulunamadı.")
-    return r
-
-
-class ReviewResult(BaseModel):
-    items: list[int] = Field(min_length=1, max_length=50)
-    wrong: list[int] = Field(default_factory=list, max_length=50)
-
-
-@app.post("/api/reviews/{lesson_id}")
-def review_record(lesson_id: str, body: ReviewResult):
-    try:
-        return reviews.record(lesson_id, body.items, body.wrong)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-
-
-class LessonResult(BaseModel):
-    correct: int = Field(ge=0)
-    total: int = Field(ge=1)
-
-
-@app.delete("/api/lessons/{lesson_id}/progress")
-def lesson_reset(lesson_id: str):
-    lessons.reset(lesson_id)
-    return {"ok": True}
-
-
-@app.post("/api/lessons/{lesson_id}/result")
-def lesson_result(lesson_id: str, body: LessonResult):
-    if lesson_id not in lessons.BY_ID:
-        raise HTTPException(404, "Ders bulunamadı.")
-    return lessons.save_result(lesson_id, min(body.correct, body.total), body.total)
-
 
 class AnswerCheck(BaseModel):
     question: str = Field(min_length=1, max_length=500)
@@ -556,14 +444,6 @@ async def lesson_prompts(lesson_id: str):
 
 # ------------------------------------------------------ dictionary + vocab
 
-@app.get("/api/dictionary/lookup")
-def dictionary_lookup(word: str):
-    result = dictionary.lookup(word)
-    result["available"] = dictionary.available()
-    result["in_vocab"] = bool(vocab.contains([result["lemma"], result["query"]]))
-    return result
-
-
 class ExplainRequest(BaseModel):
     word: str = Field(min_length=1, max_length=60)
     sentence: str = Field(default="", max_length=600)
@@ -591,97 +471,7 @@ async def translate(body: TranslateRequest):
         raise HTTPException(503, str(e))
 
 
-class VocabRequest(BaseModel):
-    word: str = Field(min_length=1, max_length=120)
-    meaning_tr: str = Field(default="", max_length=300)
-    definition: str = Field(default="", max_length=500)
-    example: str = Field(default="", max_length=500)
-    context: str = Field(default="", max_length=600)
-    ipa: str = Field(default="", max_length=80)
-    source: str = Field(default="manual", max_length=20)
-    session_id: int | None = None
-
-
-@app.get("/api/vocab")
-def vocab_list(q: str = ""):
-    return vocab.list_all(q)
-
-
-@app.post("/api/vocab")
-def vocab_add(body: VocabRequest):
-    entry, created = vocab.add(**body.model_dump())
-    return {**entry, "created": created}
-
-
-class VocabUpdate(BaseModel):
-    meaning_tr: str | None = None
-    definition: str | None = None
-    example: str | None = None
-
-
-@app.patch("/api/vocab/{vocab_id}")
-def vocab_update(vocab_id: int, body: VocabUpdate):
-    entry = vocab.update(vocab_id, body.model_dump(exclude_none=True))
-    if entry is None:
-        raise HTTPException(404, "Kelime bulunamadı.")
-    return entry
-
-
-@app.delete("/api/vocab/{vocab_id}")
-def vocab_delete(vocab_id: int):
-    vocab.delete(vocab_id)
-    return {"ok": True}
-
-
-@app.get("/api/vocab/due")
-def vocab_due(limit: int = Query(50, ge=1, le=10000)):
-    return vocab.due(limit)
-
-
-@app.get("/api/vocab/stats")
-def vocab_stats():
-    return {**vocab.stats(), "dictionary": dictionary.available()}
-
-
-class ReviewRequest(BaseModel):
-    grade: Literal["again", "hard", "good"]
-
-
-@app.post("/api/vocab/{vocab_id}/review")
-def vocab_review(vocab_id: int, body: ReviewRequest):
-    entry = vocab.review(vocab_id, body.grade)
-    if entry is None:
-        raise HTTPException(404, "Kelime bulunamadı.")
-    return entry
-
-
 # ------------------------------------------------------ word study (level lists)
-
-@app.get("/api/words")
-def words_overview():
-    return words.overview()
-
-
-@app.get("/api/words/level/{level}")
-def words_level(level: str):
-    if level not in words.LISTS:
-        raise HTTPException(404, "Seviye bulunamadı.")
-    return {"level": level, "words": words.level_words(level)}
-
-
-class LearnRequest(BaseModel):
-    words: list[str] = Field(min_length=1, max_length=50)
-
-
-@app.post("/api/words/learn")
-def words_learn(body: LearnRequest):
-    return words.learn(body.words)
-
-
-@app.get("/api/words/examples")
-def words_examples(word: str):
-    return {"examples": words.examples(word)}
-
 
 class WordRequest(BaseModel):
     word: str = Field(min_length=1, max_length=60)
@@ -693,12 +483,6 @@ async def words_generate_examples(body: WordRequest):
         return await words.generate_examples(body.word)
     except OllamaError as e:
         raise HTTPException(503, str(e))
-
-
-@app.delete("/api/words/examples/{example_id}")
-def words_delete_example(example_id: int):
-    words.delete_example(example_id)
-    return {"ok": True}
 
 
 class SentenceCheck(BaseModel):
@@ -716,45 +500,6 @@ async def words_check(body: SentenceCheck):
 
 # -------------------------------------------------------------- patterns
 
-@app.get("/api/patterns")
-def patterns_overview():
-    return patterns.overview()
-
-
-@app.get("/api/patterns/level/{level}")
-def patterns_level(level: str):
-    if level not in patterns.LEVELS:
-        raise HTTPException(404, "Seviye bulunamadı.")
-    return {"level": level, "patterns": patterns.level_patterns(level)}
-
-
-@app.get("/api/patterns/due")
-def patterns_due(limit: int = Query(50, ge=1, le=10000)):
-    return patterns.due(limit)
-
-
-class PatternIds(BaseModel):
-    ids: list[str] = Field(min_length=1, max_length=50)
-
-
-@app.post("/api/patterns/learn")
-def patterns_learn(body: PatternIds):
-    return patterns.learn(body.ids)
-
-
-@app.post("/api/patterns/{pattern_id}/review")
-def patterns_review(pattern_id: str, body: ReviewRequest):
-    entry = patterns.review(pattern_id, body.grade)
-    if entry is None:
-        raise HTTPException(404, "Kalıp öğrenme listende değil.")
-    return entry
-
-
-@app.delete("/api/patterns/{pattern_id}/progress")
-def patterns_forget(pattern_id: str):
-    return {"ok": patterns.forget(pattern_id)}
-
-
 class PatternSentence(BaseModel):
     id: str = Field(min_length=1, max_length=20)
     text: str = Field(min_length=1, max_length=400)
@@ -771,67 +516,6 @@ async def patterns_check(body: PatternSentence):
 
 
 # -------------------------------------------------------------- self-tests
-
-@app.get("/api/selftest")
-def selftest_overview():
-    return selftest.overview()
-
-
-class SelftestStart(BaseModel):
-    kind: Literal["type", "mini"]
-    qtype: str | None = None
-    count: int | None = Field(default=None, ge=1, le=80)
-    timing: Literal["standard", "relaxed", "none"] = "standard"
-
-
-@app.post("/api/selftest/start")
-def selftest_start(body: SelftestStart):
-    try:
-        return selftest.start(body.kind, body.qtype, body.count, body.timing)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-
-
-@app.get("/api/selftest/attempts/{attempt_id}")
-def selftest_attempt(attempt_id: int):
-    a = selftest.get_attempt(attempt_id)
-    if a is None:
-        raise HTTPException(404, "Süren test bulunamadı.")
-    return a
-
-
-class SelftestAnswers(BaseModel):
-    answers: dict[str, int] = Field(default_factory=dict)
-
-
-@app.put("/api/selftest/attempts/{attempt_id}/answers")
-def selftest_save(attempt_id: int, body: SelftestAnswers):
-    if not selftest.save_answers(attempt_id, body.answers):
-        raise HTTPException(404, "Süren test bulunamadı.")
-    return {"ok": True}
-
-
-@app.post("/api/selftest/attempts/{attempt_id}/finish")
-def selftest_finish(attempt_id: int, body: SelftestAnswers):
-    r = selftest.finish(attempt_id, body.answers)
-    if r is None:
-        raise HTTPException(404, "Süren test bulunamadı.")
-    return r
-
-
-@app.get("/api/selftest/attempts/{attempt_id}/result")
-def selftest_result(attempt_id: int):
-    r = selftest.get_result(attempt_id)
-    if r is None:
-        raise HTTPException(404, "Sonuç bulunamadı.")
-    return r
-
-
-@app.delete("/api/selftest/attempts/{attempt_id}")
-def selftest_delete(attempt_id: int):
-    selftest.delete_attempt(attempt_id)
-    return {"ok": True}
-
 
 # --------------------------------------------------------------- writing
 
@@ -898,13 +582,6 @@ def list_scenarios():
 
 
 # ----------------------------------------------------------- corrections
-
-@app.get("/api/error-categories")
-def error_categories():
-    """The fixed error taxonomy (stable ids + labels) — the only source the UI uses."""
-    return {"version": errors.TAXONOMY_VERSION,
-            "categories": [{k: c[k] for k in ("id", "name", "tr")} for c in errors.CATEGORIES]}
-
 
 class CorrectRequest(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
