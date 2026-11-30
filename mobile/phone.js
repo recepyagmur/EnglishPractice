@@ -57,17 +57,14 @@ window.stopSpeaking = () => {
   if ("speechSynthesis" in window) speechSynthesis.cancel();
 };
 
-/* The Android app: a newer APK on GitHub (Releases, tag android-v<version>) → a bar to download it. At most once a
-   day, only the release list is asked (nothing about the learner is sent). */
+/* The Android app: a newer APK on GitHub (Releases, tag android-v<version>) → a bar to download it. Asked each time
+   the app opens (with internet), so a new version shows up at the first opening; only the release list is asked
+   (nothing about the learner is sent). */
 const APK_RELEASES = "https://api.github.com/repos/recepyagmur/EnglishPractice/releases?per_page=10";
 async function checkApkUpdate() {
   if (!window.EPAndroid || !navigator.onLine) return;
-  let last = 0;
-  try { last = Number(localStorage.getItem("ep.apkCheck")) || 0; } catch { /* private */ }
-  if (Date.now() - last < 864e5) return;
   try {
     const list = await (await fetch(APK_RELEASES, { headers: { Accept: "application/vnd.github+json" } })).json();
-    localStorage.setItem("ep.apkCheck", String(Date.now()));
     const newest = list.find((r) => !r.draft && !r.prerelease && /^android-v\d+\.\d+\.\d+$/.test(r.tag_name));
     const num = (v) => v.split(".").reduce((n, x) => n * 1000 + Number(x), 0);
     if (!newest || num(newest.tag_name.slice(9)) <= num(EPAndroid.version())) return;

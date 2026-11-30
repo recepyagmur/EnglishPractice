@@ -623,7 +623,7 @@ Yapay zekâ gerektirmeyen bölümler (Dersler ve tekrar, Kelimeler, Defter, Kal�
 
 **Kurulum:** telefonda GitHub'daki **Releases** sayfasından en yeni `EnglishPractice-….apk` dosyasını indir ve aç.
 Android "bilinmeyen kaynaklardan yükleme" iznini sorarsa (Chrome / Dosyalar için) bir kez izin ver. Android 8 ve
-üstü. Yeni sürüm çıkınca uygulama üstte haber verir; dokununca yeni APK iner, eskisinin üzerine kurulur (veriler
+üstü. Yeni sürüm çıkınca uygulama açılışta üstte haber verir; dokununca yeni APK iner, eskisinin üzerine kurulur (veriler
 kalır). Ayrıntı: `mobile/README.md`; APK'nın kendisi: `android/`, derleme `dev/tools/build_android.py`.
 
 **Bilgisayarla eşitleme:** telefonda **Ayarlar → ☁️ Bilgisayarla eşitleme → Google Drive'a bağlan**. Google bir kez

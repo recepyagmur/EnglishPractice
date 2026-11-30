@@ -26,7 +26,7 @@
     <b>yalnız kendi oluşturduğu</b> dosyalara erişebilir: Drive'ında açtığı <code>EnglishPractice-Sync</code> klasörü ve
     içindeki üç eşitleme dosyası (<code>app.db</code>, <code>sync.json</code>, <code>lock.json</code>). Drive'ındaki başka
     hiçbir dosyayı göremez. Bu dosyalar telefonundan doğrudan Google'a gider; arada başka bir sunucu yoktur. Google'ın
-    verdiği erişim anahtarı yalnız telefonunda kısa süre (bir saatten az) tutulur. Uygulama ayrıca günde en çok bir kez
+    verdiği erişim anahtarı yalnız telefonunda kısa süre (bir saatten az) tutulur. Uygulama ayrıca her açılışta
     GitHub'a yeni sürüm olup olmadığını sorar (seninle ilgili bir bilgi gönderilmez). İzni Google hesabının
     <a href="https://myaccount.google.com/permissions">üçüncü taraf erişimi</a> sayfasından istediğin zaman geri
     alabilirsin; dosyaları silmek istersen Drive'dan sil.</p>
@@ -45,8 +45,8 @@
       <code>drive.file</code>. With it the app can only access
       the files <b>it created itself</b>: the <code>EnglishPractice-Sync</code> folder in your Drive and the three sync
       files in it. It cannot see any other file in your Drive. The files go straight from your phone to Google, with no
-      server in between. The access token Google gives is kept on your phone for less than an hour. Once a day at
-      most the app also asks GitHub whether a new version exists (nothing about you is sent). You can revoke the
+      server in between. The access token Google gives is kept on your phone for less than an hour. Each time it opens
+      the app also asks GitHub whether a new version exists (nothing about you is sent). You can revoke the
       permission at any time on your Google Account's
       <a href="https://myaccount.google.com/permissions">third-party access</a> page; delete the files in Drive if you
       wish.</p>

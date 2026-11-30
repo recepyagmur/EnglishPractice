@@ -26,7 +26,7 @@ kur" kontrolleri ve seviye sınavları bilgisayarın yapay zekâsını ister; te
 İnternet gerekmez. WebView'de olmayanlar `window.EPAndroid` ile gelir: Drive izni
 telefonun Google hesabından (Google Identity `AuthorizationClient`; bir kez onaylanınca sessiz), İngilizce ses
 (Android TextToSpeech), bağlantıyı tarayıcıda açma, sürüm. Yeni sürüm: GitHub Releases'te `android-v<sürüm>`
-etiketli APK (uygulama günde bir bakar, üstte haber verir).
+etiketli APK (uygulama her açılışta bakar, üstte haber verir).
 
 ```bash
 runtime\python\python.exe dev\tools\build_android.py                  # deneme APK'sı (build/EnglishPractice-debug.apk)

@@ -174,6 +174,12 @@ async def main():
     # 2. Closed and opened again: the data is still there.
     page = await opened()
     check(await page.words() == ["offline1"], "kapatıp açınca veri duruyor")
+    # The new-version bar at opening (the debug APK is 1.0.0; GitHub has newer releases). Needs the internet.
+    bar = await page.js("""(async () => { for (let i = 0; i < 40; i++) {
+        const b = document.querySelector('.phone-sync-bar');
+        if (b && !b.hidden && /Yeni sürüm/.test(b.textContent)) return b.textContent;
+        await new Promise(r => setTimeout(r, 500)); } return null; })()""", timeout=40)
+    check(bool(bar), f"açılışta yeni sürüm çubuğu çıkıyor ({bar})")
 
     # 2b. Scrolling with a finger: every tab and a lesson fit the screen (nothing spills above it) and a swipe moves
     #     a long page down. (The page once grew to its full length above the screen and could not scroll.)
