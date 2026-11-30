@@ -2,7 +2,10 @@
    room for the thumb, and no status pills (the phone has no AI services). Only with <html class="phone">. */
 
 html.phone, html.phone body { height: 100%; overscroll-behavior-y: contain; }
-html.phone .app { flex-direction: column-reverse; height: 100dvh; }
+html.phone .app { flex-direction: column-reverse; height: 100dvh; overflow: hidden; }
+/* In a column, a flex item is at least as tall as its content unless told otherwise: without this the page grew to
+   its full length (spilling above the screen) and its own scrolling (.page: overflow auto) never started. */
+html.phone .main { min-height: 0; }
 
 html.phone .sidebar {
   width: auto; flex-direction: row; padding: 4px 4px calc(4px + env(safe-area-inset-bottom));

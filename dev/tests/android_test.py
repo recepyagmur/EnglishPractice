@@ -175,6 +175,31 @@ async def main():
     page = await opened()
     check(await page.words() == ["offline1"], "kapatıp açınca veri duruyor")
 
+    # 2b. Scrolling with a finger: every tab and a lesson fit the screen (nothing spills above it) and a swipe moves
+    #     a long page down. (The page once grew to its full length above the screen and could not scroll.)
+    await page.js("document.querySelector('.level-overlay')?.remove(); true")
+    measure = """JSON.stringify((() => { const p = document.querySelector('.page.active'), m = document.querySelector('.main');
+        return {top: Math.round(m.getBoundingClientRect().top), h: p.clientHeight, sh: p.scrollHeight,
+                st: Math.round(p.scrollTop), vh: innerHeight}; })())"""
+    w, h = (int(x) for x in re.findall(r"\d+", adb("shell", "wm", "size"))[-2:])
+    for route in ("#/lessons", "#/words", "#/patterns", "#/vocab", "#/selftest", "#/settings", "lesson"):
+        if route == "lesson":
+            await page.js("location.hash = '#/lessons'; true")
+            await asyncio.sleep(1.5)
+            await page.js("document.querySelector('.lesson-card')?.click(); true")
+        else:
+            await page.js(f"location.hash = '{route}'; true")
+        await asyncio.sleep(2)
+        await page.js("document.querySelector('.page.active').scrollTop = 0; true")
+        before = json.loads(await page.js(measure))
+        adb("shell", "input", "swipe", str(w // 2), str(h * 7 // 10), str(w // 2), str(h * 3 // 10), "400")
+        await asyncio.sleep(1.5)
+        after = json.loads(await page.js(measure))
+        fits = before["top"] >= 0 and before["h"] <= before["vh"]
+        long = before["sh"] > before["h"] + 40
+        check(fits and (after["st"] > 0 if long else True),
+              f"kaydırma {route}: ekrana sığıyor, {'parmakla aşağı kayıyor' if long else 'kısa sayfa'} ({before} → {after['st']})")
+
     # 3. Android's voice and the Google permission bridge answer.
     spoke = await page.js("EPAndroid.speak('Hello, this is a test.', 1.0)")
     check(spoke is True, "Android'in İngilizce sesi okuyor")
@@ -222,6 +247,7 @@ async def main():
         adb("shell", "pm", "clear", PKG)
 
 
-asyncio.run(main())
-print("\n" + ("HEPSİ GEÇTİ ✓" if not problems else f"{len(problems)} SORUN: {problems}"))
-sys.exit(1 if problems else 0)
+if __name__ == "__main__":
+    asyncio.run(main())
+    print("\n" + ("HEPSİ GEÇTİ ✓" if not problems else f"{len(problems)} SORUN: {problems}"))
+    sys.exit(1 if problems else 0)
